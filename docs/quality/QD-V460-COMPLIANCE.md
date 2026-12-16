@@ -53,7 +53,10 @@ connection, a refused address and a last attempt each give their result.
 
 ## Reproduction
 
-CI repeats every row above on each push to `main` and on pull requests.
+CI repeats every row above on each push to `main` and on pull requests. The
+first run of `main`, at commit `eb8bedc8106a9e562f38d6d9b38e6fc02304d614`
+(the merge of pull request #1), passed every job:
+[run 49874134863](https://github.com/KaririCode-PHP/notification/actions/runs/49874134863).
 
 ## Not automated
 
