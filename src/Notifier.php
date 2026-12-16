@@ -95,10 +95,10 @@ final readonly class Notifier
         $results = [];
         $sent = false;
 
-        foreach ($this->names($notification->channels($recipient)) as $name) {
+        foreach ($this->select($notification->channels($recipient)) as $name => $channel) {
             $result = $sent && $strategy === Strategy::FirstSuccess
                 ? ChannelResult::skipped($name, SkipReason::NotNeeded)
-                : $this->attempt($name, $recipient, $notification);
+                : $this->attempt($channel, $name, $recipient, $notification);
             $sent = $sent || $result->status === ChannelStatus::Sent;
             $results[] = $result;
         }
@@ -106,44 +106,40 @@ final readonly class Notifier
         return new NotificationResult($type, $recipient->id, $results);
     }
 
-    private function attempt(string $name, Recipient $recipient, Notification $notification): ChannelResult
+    private function attempt(Channel $channel, string $name, Recipient $recipient, Notification $notification): ChannelResult
     {
         if (!$this->preferences->allows($recipient, $notification, $name)) {
             return ChannelResult::skipped($name, SkipReason::OptedOut);
         }
 
-        return $this->channels[$name]->send($notification, $recipient);
+        return $channel->send($notification, $recipient);
     }
 
     /**
-     * The names a notification asks for, checked.
+     * The channels a notification asks for, by name, in its order.
      *
      * @param list<string> $names
      *
-     * @return list<string>
+     * @return array<string, Channel>
      *
      * @throws InvalidNotificationException|NotificationConfigurationException
      */
-    private function names(array $names): array
+    private function select(array $names): array
     {
-        $seen = [];
+        $selected = [];
 
         foreach ($names as $name) {
             if (preg_match(Recipient::CHANNEL_NAME, $name) !== 1) {
                 throw InvalidNotificationException::invalidChannelList('each must be a channel name');
             }
 
-            if (isset($seen[$name])) {
+            if (isset($selected[$name])) {
                 throw InvalidNotificationException::invalidChannelList('a channel may appear once');
             }
 
-            if (!isset($this->channels[$name])) {
-                throw NotificationConfigurationException::unknownChannel($name);
-            }
-
-            $seen[$name] = true;
+            $selected[$name] = $this->channels[$name] ?? throw NotificationConfigurationException::unknownChannel($name);
         }
 
-        return array_keys($seen);
+        return $selected;
     }
 }
