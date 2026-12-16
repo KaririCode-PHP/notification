@@ -1,0 +1,248 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Notification\Tests\Unit;
+
+use KaririCode\Email\Address;
+use KaririCode\Email\Transport\InMemoryTransport;
+use KaririCode\Notification\AllowAll;
+use KaririCode\Notification\Channel\EmailChannel;
+use KaririCode\Notification\Channel\InMemoryChannel;
+use KaririCode\Notification\Exception\InvalidNotificationException;
+use KaririCode\Notification\Exception\NotificationConfigurationException;
+use KaririCode\Notification\Notifier;
+use KaririCode\Notification\Recipient;
+use KaririCode\Notification\Result\ChannelResult;
+use KaririCode\Notification\Result\ChannelStatus;
+use KaririCode\Notification\Result\NotificationResult;
+use KaririCode\Notification\Result\SkipReason;
+use KaririCode\Notification\Strategy;
+use KaririCode\Notification\Tests\Support\InvoicePaid;
+use KaririCode\Notification\Tests\Support\PlainNotice;
+use KaririCode\Notification\Tests\Support\Refusing;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+#[CoversClass(Notifier::class)]
+#[CoversClass(AllowAll::class)]
+#[CoversClass(Strategy::class)]
+final class NotifierTest extends TestCase
+{
+    #[Test]
+    public function everyChannelAskedForIsTriedInTheOrderAsked(): void
+    {
+        $sms = new InMemoryChannel('sms');
+        $push = new InMemoryChannel('push');
+        $notice = new PlainNotice(['push', 'sms']);
+        $ana = Recipient::of('user:42');
+
+        $result = new Notifier([$sms, $push])->notify($ana, $notice);
+
+        self::assertSame(['push', 'sms'], array_map(static fn(ChannelResult $channel): string => $channel->channel, $result->channels));
+        self::assertSame([ChannelStatus::Sent, ChannelStatus::Sent], array_map(static fn(ChannelResult $channel): ChannelStatus => $channel->status, $result->channels));
+        self::assertSame(['system.notice', 'user:42'], [$result->type, $result->recipient]);
+        self::assertSame([['notification' => $notice, 'recipient' => $ana]], $sms->sent);
+        self::assertCount(1, $push->sent);
+    }
+
+    #[Test]
+    public function aChannelTheNotificationDoesNotAskForIsLeftAlone(): void
+    {
+        $sms = new InMemoryChannel('sms');
+        $push = new InMemoryChannel('push');
+
+        $result = new Notifier([$sms, $push])->notify(Recipient::of('u'), new PlainNotice(['sms']));
+
+        self::assertCount(1, $result->channels);
+        self::assertSame([], $push->sent);
+    }
+
+    #[Test]
+    public function firstSuccessStopsAtTheFirstChannelThatSends(): void
+    {
+        $email = new EmailChannel(new InMemoryTransport());
+        $sms = new InMemoryChannel('sms');
+        $push = new InMemoryChannel('push');
+        $notice = new InvoicePaid(channels: ['email', 'sms', 'push']);
+
+        $result = new Notifier([$email, $sms, $push])->notify(Recipient::of('u'), $notice, Strategy::FirstSuccess);
+
+        self::assertEquals([
+            ChannelResult::skipped('email', SkipReason::NoRoute),
+            ChannelResult::sent('sms'),
+            ChannelResult::skipped('push', SkipReason::NotNeeded),
+        ], $result->channels);
+        self::assertSame([], $push->sent);
+    }
+
+    #[Test]
+    public function allTriesEveryChannelEvenAfterOneSends(): void
+    {
+        $sms = new InMemoryChannel('sms');
+        $push = new InMemoryChannel('push');
+
+        $result = new Notifier([$sms, $push])->notify(Recipient::of('u'), new PlainNotice(['sms', 'push']), Strategy::All);
+
+        self::assertSame([ChannelStatus::Sent, ChannelStatus::Sent], array_map(static fn(ChannelResult $channel): ChannelStatus => $channel->status, $result->channels));
+    }
+
+    #[Test]
+    public function preferencesAreAskedBeforeEachChannel(): void
+    {
+        $sms = new InMemoryChannel('sms');
+        $push = new InMemoryChannel('push');
+        $preferences = new Refusing('sms');
+
+        $result = new Notifier([$sms, $push], $preferences)->notify(Recipient::of('user:42'), new PlainNotice(['sms', 'push']));
+
+        self::assertEquals([ChannelResult::skipped('sms', SkipReason::OptedOut), ChannelResult::sent('push')], $result->channels);
+        self::assertSame(['user:42 system.notice sms', 'user:42 system.notice push'], $preferences->asked);
+        self::assertSame([], $sms->sent);
+    }
+
+    #[Test]
+    public function anOptedOutChannelDoesNotCountAsSentForFirstSuccess(): void
+    {
+        $result = new Notifier([new InMemoryChannel('sms'), new InMemoryChannel('push')], new Refusing('sms'))
+            ->notify(Recipient::of('u'), new PlainNotice(['sms', 'push']), Strategy::FirstSuccess);
+
+        self::assertEquals([ChannelResult::skipped('sms', SkipReason::OptedOut), ChannelResult::sent('push')], $result->channels);
+    }
+
+    #[Test]
+    public function channelsAfterTheFirstSuccessAreNotOfferedToThePreferences(): void
+    {
+        $preferences = new Refusing();
+
+        new Notifier([new InMemoryChannel('sms'), new InMemoryChannel('push')], $preferences)
+            ->notify(Recipient::of('u'), new PlainNotice(['sms', 'push']), Strategy::FirstSuccess);
+
+        self::assertSame(['u system.notice sms'], $preferences->asked);
+    }
+
+    #[Test]
+    public function aNotificationMayAskForNoChannel(): void
+    {
+        $result = new Notifier([new InMemoryChannel('sms')])->notify(Recipient::of('u'), new PlainNotice([]));
+
+        self::assertEquals(new NotificationResult('system.notice', 'u', []), $result);
+    }
+
+    #[Test]
+    public function aNotifierNeedsAChannel(): void
+    {
+        $this->expectExceptionObject(NotificationConfigurationException::noChannels());
+
+        new Notifier([]);
+    }
+
+    #[Test]
+    public function twoChannelsMayNotShareAName(): void
+    {
+        $this->expectExceptionObject(NotificationConfigurationException::duplicateChannel('email'));
+
+        new Notifier([new InMemoryChannel('email'), new InMemoryChannel('sms'), new InMemoryChannel('email')]);
+    }
+
+    #[Test]
+    public function aChannelOfTheApplicationMustHaveAValidName(): void
+    {
+        $badlyNamed = new class implements \KaririCode\Notification\Channel\Channel {
+            public function name(): string
+            {
+                return 'Bad Name';
+            }
+
+            public function send(\KaririCode\Notification\Notification $notification, Recipient $recipient): ChannelResult
+            {
+                return ChannelResult::sent('Bad Name');
+            }
+        };
+
+        $this->expectExceptionObject(InvalidNotificationException::invalidChannelName());
+
+        new Notifier([$badlyNamed]);
+    }
+
+    #[Test]
+    public function aChannelTheNotifierLacksIsAMistakeOfTheSetup(): void
+    {
+        $sms = new InMemoryChannel('sms');
+
+        try {
+            new Notifier([$sms])->notify(Recipient::of('u'), new PlainNotice(['sms', 'fax']));
+            self::fail('an unknown channel was accepted');
+        } catch (NotificationConfigurationException $e) {
+            self::assertEquals(NotificationConfigurationException::unknownChannel('fax'), $e);
+        }
+
+        self::assertSame([], $sms->sent, 'the list is checked before any channel is tried');
+    }
+
+    /** @return iterable<string, array{list<string>, string}> */
+    public static function invalidLists(): iterable
+    {
+        yield 'a name that is not one' => [['sms', 'Push'], 'each must be a channel name'];
+        yield 'an empty name' => [[''], 'each must be a channel name'];
+        yield 'a channel twice' => [['sms', 'sms'], 'a channel may appear once'];
+    }
+
+    /** @param list<string> $channels */
+    #[Test]
+    #[DataProvider('invalidLists')]
+    public function theListOfChannelsMustBeDistinctNames(array $channels, string $rule): void
+    {
+        $this->expectExceptionObject(InvalidNotificationException::invalidChannelList($rule));
+
+        new Notifier([new InMemoryChannel('sms')])->notify(Recipient::of('u'), new PlainNotice($channels));
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function invalidTypes(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'a space' => ['invoice paid'];
+        yield 'an empty segment' => ['invoice..paid'];
+        yield 'over 128 characters' => [str_repeat('a', 129)];
+    }
+
+    #[Test]
+    #[DataProvider('invalidTypes')]
+    public function theTypeMustBeDotSeparatedSegments(string $type): void
+    {
+        $this->expectExceptionObject(InvalidNotificationException::invalidType());
+
+        new Notifier([new InMemoryChannel('sms')])->notify(Recipient::of('u'), new PlainNotice(['sms'], $type));
+    }
+
+    #[Test]
+    public function aTypeMayHaveSegmentsWithCapitalsDigitsUnderscoresAndHyphens(): void
+    {
+        $notifier = new Notifier([new InMemoryChannel('sms')]);
+
+        self::assertSame('Invoice.Paid-v2_beta.3', $notifier->notify(Recipient::of('u'), new PlainNotice(['sms'], 'Invoice.Paid-v2_beta.3'))->type);
+        self::assertSame(str_repeat('a', 128), $notifier->notify(Recipient::of('u'), new PlainNotice(['sms'], str_repeat('a', 128)))->type);
+    }
+
+    #[Test]
+    public function theDefaultPreferencesAllowEverything(): void
+    {
+        self::assertTrue(new AllowAll()->allows(Recipient::of('u'), new PlainNotice([]), 'email'));
+        self::assertSame(['all', 'first_success'], array_map(static fn(Strategy $strategy): string => $strategy->value, Strategy::cases()));
+    }
+
+    #[Test]
+    public function theEmailOfANotificationReachesTheTransport(): void
+    {
+        $transport = new InMemoryTransport();
+        $ana = Recipient::of('user:42')->withRoute('email', new Address('ana@example.net'));
+
+        $result = new Notifier([new EmailChannel($transport)])->notify($ana, new InvoicePaid(channels: ['email']));
+
+        self::assertTrue($result->delivered());
+        self::assertSame('Invoice 1042 is paid', $transport->emails[0]->subject);
+    }
+}
