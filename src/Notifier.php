@@ -98,17 +98,17 @@ final readonly class Notifier
         foreach ($this->select($notification->channels($recipient)) as $name => $channel) {
             $result = $sent && $strategy === Strategy::FirstSuccess
                 ? ChannelResult::skipped($name, SkipReason::NotNeeded)
-                : $this->attempt($channel, $name, $recipient, $notification);
+                : $this->attempt(channel: $channel, name: $name, recipient: $recipient, notification: $notification);
             $sent = $sent || $result->status === ChannelStatus::Sent;
             $results[] = $result;
         }
 
-        return new NotificationResult($type, $recipient->id, $results);
+        return new NotificationResult(type: $type, recipient: $recipient->id, channels: $results);
     }
 
     private function attempt(Channel $channel, string $name, Recipient $recipient, Notification $notification): ChannelResult
     {
-        if (!$this->preferences->allows($recipient, $notification, $name)) {
+        if (!$this->preferences->allows(recipient: $recipient, notification: $notification, channel: $name)) {
             return ChannelResult::skipped($name, SkipReason::OptedOut);
         }
 

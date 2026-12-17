@@ -53,16 +53,16 @@ final readonly class ChannelResult
 
     public static function sent(string $channel, ?object $receipt = null): self
     {
-        return new self($channel, ChannelStatus::Sent, null, $receipt, null, false, null);
+        return new self(channel: $channel, status: ChannelStatus::Sent, skipReason: null, receipt: $receipt, failure: null, retryable: false, retryAt: null);
     }
 
     public static function skipped(string $channel, SkipReason $reason): self
     {
-        return new self($channel, ChannelStatus::Skipped, $reason, null, null, false, null);
+        return new self(channel: $channel, status: ChannelStatus::Skipped, skipReason: $reason, receipt: null, failure: null, retryable: false, retryAt: null);
     }
 
     public static function failed(string $channel, Throwable $failure, bool $retryable, ?DateTimeImmutable $retryAt = null): self
     {
-        return new self($channel, ChannelStatus::Failed, null, null, $failure, $retryable, $retryable ? $retryAt : null);
+        return new self(channel: $channel, status: ChannelStatus::Failed, skipReason: null, receipt: null, failure: $failure, retryable: $retryable, retryAt: $retryable ? $retryAt : null);
     }
 }
