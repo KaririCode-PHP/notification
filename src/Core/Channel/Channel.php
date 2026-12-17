@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Notification\Channel;
+namespace KaririCode\Notification\Core\Channel;
 
+use KaririCode\Notification\Core\Result\ChannelResult;
 use KaririCode\Notification\Notification;
 use KaririCode\Notification\Recipient;
-use KaririCode\Notification\Result\ChannelResult;
 
 /**
  * One way to reach a recipient: email, a webhook, or one of the

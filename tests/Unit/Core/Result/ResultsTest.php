@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Notification\Tests\Unit\Result;
+namespace KaririCode\Notification\Tests\Unit\Core\Result;
 
 use DateTimeImmutable;
-use KaririCode\Notification\Result\ChannelResult;
-use KaririCode\Notification\Result\ChannelStatus;
-use KaririCode\Notification\Result\NotificationResult;
-use KaririCode\Notification\Result\SkipReason;
+use KaririCode\Notification\Core\Result\ChannelResult;
+use KaririCode\Notification\Core\Result\ChannelStatus;
+use KaririCode\Notification\Core\Result\NotificationResult;
+use KaririCode\Notification\Core\Result\SkipReason;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;

@@ -70,7 +70,7 @@ try again.
 
 ## Requirements
 
-PHP ^8.4, `kariricode/email` ^1.0 and `kariricode/webhook` ^1.0 (the two
+PHP ^8.4, `kariricode/email` ^2.0 and `kariricode/webhook` ^2.0 (the two
 channels), and `kariricode/exception` ^2.1.4 (the family bases and the NT
 block of codes, which 2.1.4 registers).
 
@@ -91,20 +91,20 @@ dispatcher instead.
 ```php
 use KaririCode\Email\Address;
 use KaririCode\Email\Email;
-use KaririCode\Email\Transport\InMemoryTransport;
-use KaririCode\Notification\Channel\EmailChannel;
-use KaririCode\Notification\Channel\ToEmail;
-use KaririCode\Notification\Channel\ToWebhook;
-use KaririCode\Notification\Channel\WebhookChannel;
+use KaririCode\Email\Core\Transport\InMemoryTransport;
+use KaririCode\Notification\Core\Channel\EmailChannel;
+use KaririCode\Notification\Core\Channel\ToEmail;
+use KaririCode\Notification\Core\Channel\ToWebhook;
+use KaririCode\Notification\Core\Channel\WebhookChannel;
 use KaririCode\Notification\Notification;
 use KaririCode\Notification\Notifier;
 use KaririCode\Notification\Recipient;
-use KaririCode\Webhook\Delivery\Dispatcher;
-use KaririCode\Webhook\Delivery\Endpoint;
-use KaririCode\Webhook\Delivery\EndpointUrl;
-use KaririCode\Webhook\Delivery\Sender;
-use KaririCode\Webhook\Delivery\WebhookRequest;
-use KaririCode\Webhook\Delivery\WebhookResponse;
+use KaririCode\Webhook\Core\Delivery\Dispatcher;
+use KaririCode\Webhook\Core\Delivery\Endpoint;
+use KaririCode\Webhook\Core\Delivery\EndpointUrl;
+use KaririCode\Webhook\Core\Delivery\Sender;
+use KaririCode\Webhook\Core\Delivery\WebhookRequest;
+use KaririCode\Webhook\Core\Delivery\WebhookResponse;
 use KaririCode\Webhook\Secret;
 use KaririCode\Webhook\WebhookMessage;
 
@@ -181,7 +181,7 @@ skips the channel as `OptedOut`. Here push is refused, so SMS carries the
 code and email is not needed:
 
 ```php
-use KaririCode\Notification\Channel\InMemoryChannel;
+use KaririCode\Notification\Core\Channel\InMemoryChannel;
 use KaririCode\Notification\Notification;
 use KaririCode\Notification\Notifier;
 use KaririCode\Notification\Preferences;
@@ -257,13 +257,13 @@ under `billing`, so a recipient can have two addresses for two purposes.
 
 ```php
 // illustrative — production channels
-use KaririCode\Email\Smtp\SmtpCredentials;
-use KaririCode\Email\Smtp\SmtpSettings;
-use KaririCode\Email\Smtp\SmtpTransport;
-use KaririCode\Notification\Channel\EmailChannel;
-use KaririCode\Notification\Channel\WebhookChannel;
+use KaririCode\Email\Core\Smtp\SmtpCredentials;
+use KaririCode\Email\Core\Smtp\SmtpSettings;
+use KaririCode\Email\Core\Smtp\SmtpTransport;
+use KaririCode\Notification\Core\Channel\EmailChannel;
+use KaririCode\Notification\Core\Channel\WebhookChannel;
 use KaririCode\Notification\Notifier;
-use KaririCode\Webhook\Delivery\Dispatcher;
+use KaririCode\Webhook\Core\Delivery\Dispatcher;
 
 $notifier = new Notifier([
     new EmailChannel(new SmtpTransport(SmtpSettings::submission('smtp.example.com', SmtpCredentials::password('app@example.com', getenv('SMTP_PASSWORD'))))),
@@ -295,8 +295,8 @@ $notifier = new Notifier([
 | Path | Files | Role |
 |---|---|---|
 | `src` | 6 | `Notification`, `Recipient`, `Notifier`, `Strategy`, `Preferences`, `AllowAll` |
-| `src/Channel` | 6 | `Channel`, `EmailChannel` with `ToEmail`, `WebhookChannel` with `ToWebhook`, `InMemoryChannel` |
-| `src/Result` | 4 | `NotificationResult`, `ChannelResult`, `ChannelStatus`, `SkipReason` |
+| `src/Core/Channel` | 6 | `Channel`, `EmailChannel` with `ToEmail`, `WebhookChannel` with `ToWebhook`, `InMemoryChannel` |
+| `src/Core/Result` | 4 | `NotificationResult`, `ChannelResult`, `ChannelStatus`, `SkipReason` |
 | `src/Exception` | 4 | `NotificationCode`, `NotificationException` and two exceptions |
 | `tests` | 17 | Unit (the channels against an in-memory transport and a scripted webhook sender), Conformance |
 
@@ -345,7 +345,7 @@ delivery is not an exception: its channel's exception is in the result.
 | NT-4222 | `UnknownChannel` | `NotificationConfigurationException` (Configuration) | `unknownChannel` | a channel the notifier does not have |
 
 ```php
-use KaririCode\Notification\Channel\InMemoryChannel;
+use KaririCode\Notification\Core\Channel\InMemoryChannel;
 use KaririCode\Notification\Exception\NotificationCode;
 use KaririCode\Notification\Exception\NotificationException;
 use KaririCode\Notification\Notification;
@@ -391,7 +391,7 @@ The ASVS 5.0 requirements the package touches, with the tests behind them:
 
 ## Compatibility
 
-The 20 public types are all tagged `@api` and covered: within 1.x, a
+The 20 public types are all tagged `@api` and covered: within 2.x, a
 release does not remove or rename a type, a public method, a public
 property, a constant or an enum case, and does not change a signature in a
 way that breaks a caller (KaririCode Specification 4.6 §32.3). The promise
@@ -439,7 +439,7 @@ documentation, its links and their anchors.
 
 ## Documentation
 
-- [SPEC-001: kariricode/notification 1.0.0](docs/spec/SPEC-001-notification.md)
+- [SPEC-001: kariricode/notification 2.0.0](docs/spec/SPEC-001-notification.md)
 - [Architecture decision records](docs/adr) (5)
 - [QD-V460-COMPLIANCE: kariricode/notification](docs/quality/QD-V460-COMPLIANCE.md)
 - [KaririCode\Notification — Documentation](docs/README.md)

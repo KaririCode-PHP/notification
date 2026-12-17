@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Notification\Channel;
+namespace KaririCode\Notification\Core\Channel;
 
 use KaririCode\Email\Address;
 use KaririCode\Email\Email;

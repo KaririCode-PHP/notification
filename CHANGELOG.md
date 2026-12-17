@@ -4,6 +4,37 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] — 2026-12-17
+
+The folders of `src/` follow the project structure of the KaririCode
+Specification (§31). No behaviour changes: the moved classes keep their
+names and their code, and only their namespaces change.
+
+### Changed
+
+- **Breaking:** only the roles of §31 stay at the top of `src/`
+  (`Contract`, `ValueObject`, `Core`, `Configuration`, `Exception`,
+  `Event`, `Integration`, `Provider`, plus `Enum` and `Attribute`); the
+  folders of the domain move under `Core/`. Update the imports:
+
+  | 1.x | 2.0 |
+  |---|---|
+  | `KaririCode\Notification\Channel\` | `KaririCode\Notification\Core\Channel\` |
+  | `KaririCode\Notification\Result\` | `KaririCode\Notification\Core\Result\` |
+
+- The tests mirror the new folders.
+- Requires kariricode/email ^2.0, which moved its folders the same way.
+- Requires kariricode/webhook ^2.0, which moved its folders the same
+  way.
+- The lock moves to kariricode/contract 2.16.1, kariricode/email 2.0.0,
+  kariricode/exception 2.1.12 and kariricode/webhook 2.0.0.
+
+### Added
+
+- `tests/Conformance/ProjectStructureTest.php` keeps the folders of
+  `src/` and `tests/` to §31, and `NamedArgumentsTest.php` keeps the calls
+  to §30, on every run.
+
 ## [1.0.1] — 2026-12-16
 
 ### Fixed
@@ -35,5 +66,6 @@ design.
 - `Exception\NotificationCode` and two exceptions on the family bases of
   kariricode/exception, block 4200–4299 under the prefix NT.
 
+[2.0.0]: https://github.com/KaririCode-PHP/notification/compare/v1.0.1...v2.0.0
 [1.0.1]: https://github.com/KaririCode-PHP/notification/releases/tag/v1.0.1
 [1.0.0]: https://github.com/KaririCode-PHP/notification/releases/tag/v1.0.0

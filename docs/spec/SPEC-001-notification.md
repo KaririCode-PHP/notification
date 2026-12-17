@@ -1,4 +1,4 @@
-# SPEC-001 — kariricode/notification 1.0.0
+# SPEC-001 — kariricode/notification 2.0.0
 
 **Status:** Accepted
 **Date:** 2026-12-16
@@ -25,16 +25,16 @@ render templates or speak to SMS or push providers (ADR-004).
 | `Strategy` | `@api` | All, FirstSuccess |
 | `Preferences` | `@api` | whether a recipient accepts a notification on a channel |
 | `AllowAll` | `@api` | the preferences that accept everything |
-| `Channel\Channel` | `@api` | one way to reach a recipient |
-| `Channel\EmailChannel` | `@api` | the channel over a kariricode/email transport |
-| `Channel\ToEmail` | `@api` | the email content of a notification |
-| `Channel\WebhookChannel` | `@api` | the channel over a kariricode/webhook dispatcher |
-| `Channel\ToWebhook` | `@api` | the webhook content of a notification |
-| `Channel\InMemoryChannel` | `@api` | keeps what it gets, for tests |
-| `Result\NotificationResult` | `@api` | one result per channel asked for |
-| `Result\ChannelResult` | `@api` | the result of one channel |
-| `Result\ChannelStatus` | `@api` | Sent, Skipped, Failed |
-| `Result\SkipReason` | `@api` | NotSupported, NoRoute, OptedOut, NotNeeded |
+| `Core\Channel\Channel` | `@api` | one way to reach a recipient |
+| `Core\Channel\EmailChannel` | `@api` | the channel over a kariricode/email transport |
+| `Core\Channel\ToEmail` | `@api` | the email content of a notification |
+| `Core\Channel\WebhookChannel` | `@api` | the channel over a kariricode/webhook dispatcher |
+| `Core\Channel\ToWebhook` | `@api` | the webhook content of a notification |
+| `Core\Channel\InMemoryChannel` | `@api` | keeps what it gets, for tests |
+| `Core\Result\NotificationResult` | `@api` | one result per channel asked for |
+| `Core\Result\ChannelResult` | `@api` | the result of one channel |
+| `Core\Result\ChannelStatus` | `@api` | Sent, Skipped, Failed |
+| `Core\Result\SkipReason` | `@api` | NotSupported, NoRoute, OptedOut, NotNeeded |
 | `Exception\NotificationCode` | `@api` | the codes 4200–4299 |
 | `Exception\NotificationException` | `@api` | the marker every exception implements |
 | two exceptions in `Exception\` | `@api` | §6 |

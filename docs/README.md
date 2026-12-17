@@ -1,6 +1,6 @@
 # KaririCode\Notification — Documentation
 
-Where each decision about `kariricode/notification` 1.0.0 is written down, and how to verify it. The package follows KaririCode Specification 4.6.0 and ARFA 1.3 level 1, and sends notifications through kariricode/email and kariricode/webhook.
+Where each decision about `kariricode/notification` 2.0.0 is written down, and how to verify it. The package follows KaririCode Specification 4.6.0 and ARFA 1.3 level 1, and sends notifications through kariricode/email and kariricode/webhook.
 
 ## Architecture
 
@@ -55,8 +55,9 @@ Where each decision about `kariricode/notification` 1.0.0 is written down, and h
 kariricode-notification/
 ├── src/
 │   ├── Notification.php, Recipient.php, Notifier.php, Strategy.php, Preferences.php, AllowAll.php
-│   ├── Channel/          Channel, EmailChannel, ToEmail, WebhookChannel, ToWebhook, InMemoryChannel
-│   ├── Result/           NotificationResult, ChannelResult, ChannelStatus, SkipReason
+│   ├── Core/
+│   │   ├── Channel/      Channel, EmailChannel, ToEmail, WebhookChannel, ToWebhook, InMemoryChannel
+│   │   └── Result/       NotificationResult, ChannelResult, ChannelStatus, SkipReason
 │   └── Exception/        NotificationCode, NotificationException and two exceptions
 ├── tests/
 │   ├── Unit/             the recipient, the notifier, the results, each channel, the exceptions

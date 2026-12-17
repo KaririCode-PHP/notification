@@ -5,18 +5,18 @@ declare(strict_types=1);
 namespace KaririCode\Notification\Tests\Unit;
 
 use KaririCode\Email\Address;
-use KaririCode\Email\Transport\InMemoryTransport;
+use KaririCode\Email\Core\Transport\InMemoryTransport;
 use KaririCode\Notification\AllowAll;
-use KaririCode\Notification\Channel\EmailChannel;
-use KaririCode\Notification\Channel\InMemoryChannel;
+use KaririCode\Notification\Core\Channel\EmailChannel;
+use KaririCode\Notification\Core\Channel\InMemoryChannel;
+use KaririCode\Notification\Core\Result\ChannelResult;
+use KaririCode\Notification\Core\Result\ChannelStatus;
+use KaririCode\Notification\Core\Result\NotificationResult;
+use KaririCode\Notification\Core\Result\SkipReason;
 use KaririCode\Notification\Exception\InvalidNotificationException;
 use KaririCode\Notification\Exception\NotificationConfigurationException;
 use KaririCode\Notification\Notifier;
 use KaririCode\Notification\Recipient;
-use KaririCode\Notification\Result\ChannelResult;
-use KaririCode\Notification\Result\ChannelStatus;
-use KaririCode\Notification\Result\NotificationResult;
-use KaririCode\Notification\Result\SkipReason;
 use KaririCode\Notification\Strategy;
 use KaririCode\Notification\Tests\Support\InvoicePaid;
 use KaririCode\Notification\Tests\Support\PlainNotice;
@@ -150,7 +150,7 @@ final class NotifierTest extends TestCase
     #[Test]
     public function aChannelOfTheApplicationMustHaveAValidName(): void
     {
-        $badlyNamed = new class implements \KaririCode\Notification\Channel\Channel {
+        $badlyNamed = new class implements \KaririCode\Notification\Core\Channel\Channel {
             public function name(): string
             {
                 return 'Bad Name';

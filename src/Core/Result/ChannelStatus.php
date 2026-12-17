@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Notification\Result;
+namespace KaririCode\Notification\Core\Result;
 
 /**
  * What became of a notification on one channel:

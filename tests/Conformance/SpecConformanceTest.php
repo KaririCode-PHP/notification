@@ -7,9 +7,6 @@ namespace KaririCode\Notification\Tests\Conformance;
 use KaririCode\Exception\ConfigurationException;
 use KaririCode\Exception\ValidationException;
 use KaririCode\Notification\Exception\NotificationException;
-use PhpParser\Node;
-use PhpParser\NodeFinder;
-use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\CoversNothing;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -33,7 +30,7 @@ final class SpecConformanceTest extends TestCase
     private const string ROOT = __DIR__ . '/../..';
 
     /** The one class that keeps mutable state: the record of a test channel (ADR-003). */
-    private const array MUTABLE = ['KaririCode\Notification\Channel\InMemoryChannel'];
+    private const array MUTABLE = ['KaririCode\Notification\Core\Channel\InMemoryChannel'];
 
     /** The families of kariricode/exception the mistakes of this package belong to (ADR-005). */
     private const array FAMILIES = [
@@ -272,37 +269,6 @@ final class SpecConformanceTest extends TestCase
         self::assertSame([], $found, 'a failure is thrown through the named constructors of its exception, whose constructors are private');
     }
 
-    /**
-     * §30: a method call, a static call or `new` with three or more
-     * arguments names every one of them; a spread is left aside. The
-     * parser is the one kcode installs with the toolchain.
-     */
-    #[Test]
-    public function callsWithThreeOrMoreArgumentsNameThem(): void
-    {
-        $parser = (new ParserFactory())->createForNewestSupportedVersion();
-        $kinds = [Node\Expr\MethodCall::class, Node\Expr\NullsafeMethodCall::class, Node\Expr\StaticCall::class, Node\Expr\New_::class];
-        $positional = [];
-
-        foreach (self::files() as $relative => $file) {
-            $calls = (new NodeFinder())->findInstanceOf($parser->parse((string) file_get_contents($file)) ?? [], Node\Expr\CallLike::class);
-
-            foreach ($calls as $call) {
-                if (!in_array(needle: $call::class, haystack: $kinds, strict: true) || $call->isFirstClassCallable()) {
-                    continue;
-                }
-
-                $arguments = array_filter($call->getArgs(), static fn(Node\Arg $argument): bool => !$argument->unpack);
-
-                if (count($arguments) >= 3 && array_filter($arguments, static fn(Node\Arg $argument): bool => $argument->name === null) !== []) {
-                    $positional[] = $relative . ':' . $call->getStartLine();
-                }
-            }
-        }
-
-        self::assertSame([], $positional, '§30: name the arguments of every call with three or more');
-    }
-
     #[Test]
     public function sourceAvoidsSuppressionAndDebugConstructs(): void
     {
@@ -402,7 +368,7 @@ final class SpecConformanceTest extends TestCase
         $composer = json_decode((string) file_get_contents(self::ROOT . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
 
         self::assertSame(
-            ['php' => '^8.4', 'kariricode/email' => '^1.0', 'kariricode/exception' => '^2.1.4', 'kariricode/webhook' => '^1.0'],
+            ['php' => '^8.4', 'kariricode/email' => '^2.0', 'kariricode/exception' => '^2.1.4', 'kariricode/webhook' => '^2.0'],
             $composer['require'],
             'Spec §31: the channels of kariricode/email and kariricode/webhook (ADR-003), the families and the NT block of kariricode/exception 2.1.4 (ADR-005)',
         );

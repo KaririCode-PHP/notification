@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Notification\Channel;
+namespace KaririCode\Notification\Core\Channel;
 
+use KaririCode\Notification\Core\Result\ChannelResult;
+use KaririCode\Notification\Core\Result\SkipReason;
 use KaririCode\Notification\Exception\InvalidNotificationException;
 use KaririCode\Notification\Notification;
 use KaririCode\Notification\Recipient;
-use KaririCode\Notification\Result\ChannelResult;
-use KaririCode\Notification\Result\SkipReason;
-use KaririCode\Webhook\Delivery\Dispatcher;
-use KaririCode\Webhook\Delivery\Endpoint;
+use KaririCode\Webhook\Core\Delivery\Dispatcher;
+use KaririCode\Webhook\Core\Delivery\Endpoint;
 use KaririCode\Webhook\Exception\WebhookException;
 use Override;
 

@@ -2,27 +2,27 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Notification\Tests\Unit\Channel;
+namespace KaririCode\Notification\Tests\Unit\Core\Channel;
 
 use DateTimeImmutable;
-use KaririCode\Notification\Channel\WebhookChannel;
+use KaririCode\Notification\Core\Channel\WebhookChannel;
+use KaririCode\Notification\Core\Result\ChannelResult;
+use KaririCode\Notification\Core\Result\ChannelStatus;
+use KaririCode\Notification\Core\Result\SkipReason;
 use KaririCode\Notification\Exception\InvalidNotificationException;
 use KaririCode\Notification\Recipient;
-use KaririCode\Notification\Result\ChannelResult;
-use KaririCode\Notification\Result\ChannelStatus;
-use KaririCode\Notification\Result\SkipReason;
 use KaririCode\Notification\Tests\Support\BrokenContent;
 use KaririCode\Notification\Tests\Support\FixedClock;
 use KaririCode\Notification\Tests\Support\InvoicePaid;
 use KaririCode\Notification\Tests\Support\PlainNotice;
 use KaririCode\Notification\Tests\Support\ScriptedSender;
-use KaririCode\Webhook\Delivery\DeliveryResult;
-use KaririCode\Webhook\Delivery\Dispatcher;
-use KaririCode\Webhook\Delivery\Endpoint;
-use KaririCode\Webhook\Delivery\EndpointUrl;
-use KaririCode\Webhook\Delivery\Outcome;
-use KaririCode\Webhook\Delivery\RetrySchedule;
-use KaririCode\Webhook\Delivery\WebhookResponse;
+use KaririCode\Webhook\Core\Delivery\DeliveryResult;
+use KaririCode\Webhook\Core\Delivery\Dispatcher;
+use KaririCode\Webhook\Core\Delivery\Endpoint;
+use KaririCode\Webhook\Core\Delivery\EndpointUrl;
+use KaririCode\Webhook\Core\Delivery\Outcome;
+use KaririCode\Webhook\Core\Delivery\RetrySchedule;
+use KaririCode\Webhook\Core\Delivery\WebhookResponse;
 use KaririCode\Webhook\Exception\AddressRejectedException;
 use KaririCode\Webhook\Exception\ConnectionFailedException;
 use KaririCode\Webhook\Exception\DeliveryFailedException;

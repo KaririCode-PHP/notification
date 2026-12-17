@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Notification\Result;
+namespace KaririCode\Notification\Core\Result;
 
 /**
  * What became of one notification to one recipient: the type, the
