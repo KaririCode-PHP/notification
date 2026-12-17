@@ -73,13 +73,13 @@ final readonly class WebhookChannel implements Channel
         try {
             $message = $notification->toWebhook($recipient);
         } catch (WebhookException $e) {
-            return ChannelResult::failed($this->name, $e, false);
+            return ChannelResult::failed(channel: $this->name, failure: $e, retryable: false);
         }
 
         $delivery = $this->dispatcher->deliver($message, $endpoint);
 
         return $delivery->failure === null
             ? ChannelResult::sent($this->name, $delivery)
-            : ChannelResult::failed($this->name, $delivery->failure, !$delivery->outcome->isFinal(), $delivery->retryAt);
+            : ChannelResult::failed(channel: $this->name, failure: $delivery->failure, retryable: !$delivery->outcome->isFinal(), retryAt: $delivery->retryAt);
     }
 }

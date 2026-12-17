@@ -77,7 +77,7 @@ final readonly class EmailChannel implements Channel
         try {
             return ChannelResult::sent($this->name, $this->transport->send($notification->toEmail($recipient, $to)));
         } catch (MailException $e) {
-            return ChannelResult::failed($this->name, $e, !$e instanceof DeliveryUncertainException && in_array(Category::of($e), self::TRANSIENT, true));
+            return ChannelResult::failed(channel: $this->name, failure: $e, retryable: !$e instanceof DeliveryUncertainException && in_array(Category::of($e), self::TRANSIENT, true));
         }
     }
 }
