@@ -26,6 +26,8 @@ names and their code, and only their namespaces change.
 - Requires kariricode/email ^2.0, which moved its folders the same way.
 - Requires kariricode/webhook ^2.0, which moved its folders the same
   way.
+- The lock moves to kariricode/contract 2.16.1, kariricode/email 2.0.0,
+  kariricode/exception 2.1.12 and kariricode/webhook 2.0.0.
 
 ### Added
 
