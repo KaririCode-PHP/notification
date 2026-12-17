@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Notification;
 
-use KaririCode\Notification\Channel\Channel;
+use KaririCode\Notification\Core\Channel\Channel;
+use KaririCode\Notification\Core\Result\ChannelResult;
+use KaririCode\Notification\Core\Result\ChannelStatus;
+use KaririCode\Notification\Core\Result\NotificationResult;
+use KaririCode\Notification\Core\Result\SkipReason;
 use KaririCode\Notification\Exception\InvalidNotificationException;
 use KaririCode\Notification\Exception\NotificationConfigurationException;
-use KaririCode\Notification\Result\ChannelResult;
-use KaririCode\Notification\Result\ChannelStatus;
-use KaririCode\Notification\Result\NotificationResult;
-use KaririCode\Notification\Result\SkipReason;
 
 /**
  * Sends a notification to a recipient over the channels it asks for, in its

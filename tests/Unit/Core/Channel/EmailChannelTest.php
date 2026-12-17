@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Notification\Tests\Unit\Channel;
+namespace KaririCode\Notification\Tests\Unit\Core\Channel;
 
 use KaririCode\Email\Address;
+use KaririCode\Email\Core\Smtp\SmtpReply;
+use KaririCode\Email\Core\Transport\InMemoryTransport;
 use KaririCode\Email\Exception\AuthenticationFailedException;
 use KaririCode\Email\Exception\ConnectionFailedException;
 use KaririCode\Email\Exception\DeliveryDeferredException;
@@ -14,14 +16,12 @@ use KaririCode\Email\Exception\InvalidMessageException;
 use KaririCode\Email\Exception\MailException;
 use KaririCode\Email\Exception\SmtpTimeoutException;
 use KaririCode\Email\SentMessage;
-use KaririCode\Email\Smtp\SmtpReply;
-use KaririCode\Email\Transport\InMemoryTransport;
-use KaririCode\Notification\Channel\EmailChannel;
+use KaririCode\Notification\Core\Channel\EmailChannel;
+use KaririCode\Notification\Core\Result\ChannelResult;
+use KaririCode\Notification\Core\Result\ChannelStatus;
+use KaririCode\Notification\Core\Result\SkipReason;
 use KaririCode\Notification\Exception\InvalidNotificationException;
 use KaririCode\Notification\Recipient;
-use KaririCode\Notification\Result\ChannelResult;
-use KaririCode\Notification\Result\ChannelStatus;
-use KaririCode\Notification\Result\SkipReason;
 use KaririCode\Notification\Tests\Support\BrokenContent;
 use KaririCode\Notification\Tests\Support\FailingTransport;
 use KaririCode\Notification\Tests\Support\InvoicePaid;

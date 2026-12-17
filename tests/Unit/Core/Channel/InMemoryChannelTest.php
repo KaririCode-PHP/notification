@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Notification\Tests\Unit\Channel;
+namespace KaririCode\Notification\Tests\Unit\Core\Channel;
 
-use KaririCode\Notification\Channel\InMemoryChannel;
+use KaririCode\Notification\Core\Channel\InMemoryChannel;
+use KaririCode\Notification\Core\Result\ChannelResult;
 use KaririCode\Notification\Exception\InvalidNotificationException;
 use KaririCode\Notification\Recipient;
-use KaririCode\Notification\Result\ChannelResult;
 use KaririCode\Notification\Tests\Support\PlainNotice;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;

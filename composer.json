@@ -27,9 +27,9 @@
     },
     "require": {
         "php": "^8.4",
-        "kariricode/email": "^1.0",
+        "kariricode/email": "^2.0",
         "kariricode/exception": "^2.1.4",
-        "kariricode/webhook": "^1.0"
+        "kariricode/webhook": "^2.0"
     },
     "autoload": {
         "psr-4": {
@@ -60,7 +60,7 @@
             "spec": "4.6.0"
         },
         "branch-alias": {
-            "dev-main": "1.x-dev"
+            "dev-main": "2.x-dev"
         }
     },
     "scripts": {

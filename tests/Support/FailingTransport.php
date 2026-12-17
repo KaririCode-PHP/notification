@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Notification\Tests\Support;
 
+use KaririCode\Email\Core\Transport\Transport;
 use KaririCode\Email\Email;
 use KaririCode\Email\Exception\MailException;
 use KaririCode\Email\SentMessage;
-use KaririCode\Email\Transport\Transport;
 use Override;
 
 /** An email transport whose every send fails with the given exception. */

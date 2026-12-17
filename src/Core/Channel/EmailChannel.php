@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Notification\Channel;
+namespace KaririCode\Notification\Core\Channel;
 
 use KaririCode\Email\Address;
+use KaririCode\Email\Core\Transport\Transport;
 use KaririCode\Email\Exception\DeliveryUncertainException;
 use KaririCode\Email\Exception\MailException;
-use KaririCode\Email\Transport\Transport;
 use KaririCode\Exception\Category;
+use KaririCode\Notification\Core\Result\ChannelResult;
+use KaririCode\Notification\Core\Result\SkipReason;
 use KaririCode\Notification\Exception\InvalidNotificationException;
 use KaririCode\Notification\Notification;
 use KaririCode\Notification\Recipient;
-use KaririCode\Notification\Result\ChannelResult;
-use KaririCode\Notification\Result\SkipReason;
 use Override;
 
 /**
