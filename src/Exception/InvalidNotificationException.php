@@ -4,59 +4,37 @@ declare(strict_types=1);
 
 namespace KaririCode\Notification\Exception;
 
-use KaririCode\Exception\ValidationException;
+// ── Exception: InvalidNotificationException ──────────────────────────
+// A notification or a recipient that breaks a rule (codes 4200–4203).
+// ─────────────────────────────────────────────────────────────────────
 
 /**
  * A notification or a recipient that breaks a rule: the recipient's id, a
- * channel name, the notification's type or the list of channels it asks for
- * has the wrong form. Thrown before any channel is tried, so nothing was
- * sent and a corrected value succeeds.
+ * channel name, the notification's type or the list of channels it asks
+ * for has the wrong form. Thrown before any channel is tried, so nothing
+ * was sent and a corrected value succeeds.
  *
- *     4200–4203  the recipient's id, a channel name, the type, the list
+ * Implemented by the final failures InvalidChannelListException (NT_4203),
+ * InvalidChannelNameException (NT_4201), InvalidNotificationTypeException
+ * (NT_4202), InvalidRecipientIdException (NT_4200). Since 3.0.0 it is an
+ * interface: each failure is its own final class (ADR-006), and a catch of
+ * this name keeps working.
  *
- * Preconditions: built only through the named constructors. Messages state
- * the rule, never the rejected value: a recipient's id may be personal data
- * (Specification E-047).
+ * Preconditions: implemented only by the final exceptions of this
+ * namespace.
  *
- * Thread-safety: an exception belongs to the call that threw it.
+ * Thread-safety: an interface.
  *
  * Side effects: none.
  *
  * Example:
  *
- *     Recipient::of('');
- *     // [NT_4200] A recipient id must be 1 to 256 bytes of UTF-8 without control characters.
+ *     try { $notifier->notify($recipient, $notification); } catch (InvalidNotificationException $e) { $log->error($e->getMessage()); }
  *
- * References: kariricode/exception ValidationException; ADR-001; ADR-005.
+ * References: KaririCode Specification 4.8.1 §8.4; ADR-005, ADR-006.
  *
  * @see https://github.com/KaririCode-PHP/exception
  *
  * @api
  */
-final class InvalidNotificationException extends ValidationException implements NotificationException
-{
-    private function __construct(NotificationCode $code, string $message)
-    {
-        parent::__construct(errorCode: $code, message: $message);
-    }
-
-    public static function invalidRecipientId(): self
-    {
-        return new self(NotificationCode::InvalidRecipientId, 'A recipient id must be 1 to 256 bytes of UTF-8 without control characters.');
-    }
-
-    public static function invalidChannelName(): self
-    {
-        return new self(NotificationCode::InvalidChannelName, 'A channel name must be 1 to 32 characters: a lowercase letter, then lowercase letters, digits, underscores and hyphens.');
-    }
-
-    public static function invalidType(): self
-    {
-        return new self(NotificationCode::InvalidType, 'A notification type must be 1 to 128 characters of dot-separated segments of letters, digits, underscores and hyphens, such as invoice.paid.');
-    }
-
-    public static function invalidChannelList(string $rule): self
-    {
-        return new self(NotificationCode::InvalidChannelList, "The channels a notification asks for must be a list of channel names: {$rule}.");
-    }
-}
+interface InvalidNotificationException extends NotificationException {}

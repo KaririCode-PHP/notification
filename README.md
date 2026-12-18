@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 Notifications sent to a recipient over the channels it can be reached on: email and webhooks, with preferences, fallback and an outcome per channel.
 
@@ -32,6 +33,7 @@ try again.
 - [Architecture](#architecture)
 - [Ecosystem](#ecosystem)
 - [Errors](#errors)
+- [Upgrading from 2.x](#upgrading-from-2x)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
 - [Development](#development)
@@ -70,7 +72,7 @@ try again.
 
 ## Requirements
 
-PHP ^8.4, `kariricode/email` ^2.0 and `kariricode/webhook` ^2.0 (the two
+PHP ^8.4, `kariricode/email` ^3.0 and `kariricode/webhook` ^3.0 (the two
 channels), and `kariricode/exception` ^2.1.4 (the family bases and the NT
 block of codes, which 2.1.4 registers).
 
@@ -297,11 +299,11 @@ $notifier = new Notifier([
 | `src` | 6 | `Notification`, `Recipient`, `Notifier`, `Strategy`, `Preferences`, `AllowAll` |
 | `src/Core/Channel` | 6 | `Channel`, `EmailChannel` with `ToEmail`, `WebhookChannel` with `ToWebhook`, `InMemoryChannel` |
 | `src/Core/Result` | 4 | `NotificationResult`, `ChannelResult`, `ChannelStatus`, `SkipReason` |
-| `src/Exception` | 4 | `NotificationCode`, `NotificationException` and two exceptions |
-| `tests` | 17 | Unit (the channels against an in-memory transport and a scripted webhook sender), Conformance |
+| `src/Exception` | 11 | `NotificationCode`, `NotificationException`, two interfaces and seven exceptions |
+| `tests` | 20 | Unit (the channels against an in-memory transport and a scripted webhook sender), Conformance |
 
 Details: [docs/README.md](docs/README.md). Quality gates and measured
-results: [QD-V460](docs/quality/QD-V460-COMPLIANCE.md). Working on the
+results: [QD-V480](docs/quality/QD-V480-COMPLIANCE.md). Working on the
 package: [CONTRIBUTING.md](CONTRIBUTING.md). Security policy:
 [SECURITY.md](SECURITY.md).
 
@@ -326,23 +328,30 @@ preferences sit around it.
 
 Codes come from block 4200–4299, which CODE-BLOCKS.md of
 `kariricode/exception` registers for kariricode/notification under the
-prefix NT. `$e->errorCode` is the `NotificationCode` case and `getCode()`
-its integer; messages start with `[NT_42xx]` and name the rule, or the
-channel at fault, never a recipient's id (Specification E-047). Every
-exception implements `NotificationException` and extends the
-kariricode/exception base of its family
-([ADR-005](docs/adr/ADR-005-exceptions-and-the-nt-code-block.md)). A failed
-delivery is not an exception: its channel's exception is in the result.
+prefix NT. Each code has its own final class, built only by its named
+constructors, one per rule
+([ADR-006](docs/adr/ADR-006-one-class-per-failure.md)). `$e->errorCode` is
+the `NotificationCode` case and `getCode()` its integer; messages start
+with `[NT_42xx]` and name the rule, and the channel or the type at fault,
+quoted, never a recipient's id (Specification E-047); the channel or the
+type is also typed data (`$e->channel`, `$e->type`). Every exception
+implements `NotificationException` and extends the kariricode/exception
+base of its family
+([ADR-005](docs/adr/ADR-005-exceptions-and-the-nt-code-block.md)); the
+interfaces `InvalidNotificationException` (4200–4203) and
+`NotificationConfigurationException` (4220–4222) take the failures of
+their codes. A failed delivery is not an exception: its channel's
+exception is in the result.
 
-| Code | `NotificationCode` case | Exception (family) | Factory | Meaning |
-|---|---|---|---|---|
-| NT-4200 | `InvalidRecipientId` | `InvalidNotificationException` (Validation) | `invalidRecipientId` | an id that is empty, over 256 bytes, not UTF-8 or with a control character |
-| NT-4201 | `InvalidChannelName` | `InvalidNotificationException` (Validation) | `invalidChannelName` | a channel name outside the rule |
-| NT-4202 | `InvalidType` | `InvalidNotificationException` (Validation) | `invalidType` | a type that is not dot-separated segments, up to 128 characters |
-| NT-4203 | `InvalidChannelList` | `InvalidNotificationException` (Validation) | `invalidChannelList` | a list with a name outside the rule, or a name twice |
-| NT-4220 | `NoChannels` | `NotificationConfigurationException` (Configuration) | `noChannels` | a notifier without a channel |
-| NT-4221 | `DuplicateChannel` | `NotificationConfigurationException` (Configuration) | `duplicateChannel` | two channels with one name |
-| NT-4222 | `UnknownChannel` | `NotificationConfigurationException` (Configuration) | `unknownChannel` | a channel the notifier does not have |
+| Code | `NotificationCode` case | Exception (interface) | Family | Named constructors | Meaning |
+|---|---|---|---|---|---|
+| NT-4200 | `InvalidRecipientId` | `InvalidRecipientIdException` (`InvalidNotificationException`) | Validation | `malformed()` | an id that is empty, over 256 bytes, not UTF-8 or with a control character |
+| NT-4201 | `InvalidChannelName` | `InvalidChannelNameException` (`InvalidNotificationException`) | Configuration | `malformed()` | a channel name outside the rule |
+| NT-4202 | `InvalidType` | `InvalidNotificationTypeException` (`InvalidNotificationException`) | Configuration | `malformed()` | a type that is not dot-separated segments, up to 128 characters |
+| NT-4203 | `InvalidChannelList` | `InvalidChannelListException` (`InvalidNotificationException`) | Configuration | `notAChannelName()`, `channelTwice()` | a list with a name outside the rule, or a name twice |
+| NT-4220 | `NoChannels` | `NoChannelsException` (`NotificationConfigurationException`) | Configuration | `forNotifier()` | a notifier without a channel |
+| NT-4221 | `DuplicateChannel` | `DuplicateChannelException` (`NotificationConfigurationException`) | Configuration | `named()` | two channels with one name |
+| NT-4222 | `UnknownChannel` | `UnknownChannelException` (`NotificationConfigurationException`) | Configuration | `named()` | a channel the notifier does not have |
 
 ```php
 use KaririCode\Notification\Core\Channel\InMemoryChannel;
@@ -372,16 +381,43 @@ try {
 }
 ```
 
+## Upgrading from 2.x
+
+3.0.0 gives each failure its own final class (ADR-006) and moves to
+kariricode/email 3.0 and kariricode/webhook 3.0, whose failures are also
+one class each. The codes keep their values.
+
+| 2.x | 3.0 |
+|---|---|
+| `InvalidNotificationException::invalidRecipientId()` | `InvalidRecipientIdException::malformed()` |
+| `InvalidNotificationException::invalidChannelName()` | `InvalidChannelNameException::malformed($channel)` |
+| `InvalidNotificationException::invalidType()` | `InvalidNotificationTypeException::malformed($type)` |
+| `InvalidNotificationException::invalidChannelList($rule)` | `InvalidChannelListException::notAChannelName($channel)`, `channelTwice($channel)` |
+| `NotificationConfigurationException::noChannels()` | `NoChannelsException::forNotifier()` |
+| `NotificationConfigurationException::duplicateChannel($name)` | `DuplicateChannelException::named($channel)` |
+| `NotificationConfigurationException::unknownChannel($name)` | `UnknownChannelException::named($channel)` |
+
+- `InvalidNotificationException` and `NotificationConfigurationException`
+  are interfaces now, so a `catch` of them keeps working.
+- 4201 to 4203 are Configuration failures, no longer Validation ones: a
+  channel's name, a notification's type and its list of channels are
+  written in the application's code, which no caller of a request can
+  correct (E-076). A `catch` of `KaririCode\Contract\Exception\Validation`
+  takes only 4200 now.
+- The messages of 4201 to 4203 name the channel or the type at fault.
+- The channels' results carry the failures of kariricode/email 3.0 and
+  kariricode/webhook 3.0; their retry decisions are unchanged.
+
 ## Conformance
 
-This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and
 ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record,
 measured on the CI run of the revision, is
-[QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md).
+[QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.6.0 |
+| KaririCode Specification | 4.8.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 | Error codes | NT 4200–4299 |
@@ -391,10 +427,10 @@ The ASVS 5.0 requirements the package touches, with the tests behind them:
 
 ## Compatibility
 
-The 20 public types are all tagged `@api` and covered: within 2.x, a
+The 27 public types are all tagged `@api` and covered: within 3.x, a
 release does not remove or rename a type, a public method, a public
 property, a constant or an enum case, and does not change a signature in a
-way that breaks a caller (KaririCode Specification 4.6 §32.3). The promise
+way that breaks a caller (KaririCode Specification 4.8 §32.3). The promise
 also covers the codes of `NotificationCode`, the values of the enums, and
 the result each channel gives for each outcome of its package. Message
 texts are not part of it
@@ -405,7 +441,7 @@ texts are not part of it
 The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
 (`kcode`): `devkit.php` pins them, `devkit.lock` locks what they install,
 and they run the configs committed at the root; nothing is in
-`require-dev`. Install kcode 1.8.0 once, on PHP 8.4, then:
+`require-dev`. Install kcode 1.9.0 once, on PHP 8.4, then:
 
 ```bash
 composer install    # the runtime dependencies, from composer.lock
@@ -439,8 +475,9 @@ documentation, its links and their anchors.
 
 ## Documentation
 
-- [SPEC-001: kariricode/notification 2.0.0](docs/spec/SPEC-001-notification.md)
-- [Architecture decision records](docs/adr) (5)
+- [SPEC-001: kariricode/notification 3.0.0](docs/spec/SPEC-001-notification.md)
+- [Architecture decision records](docs/adr) (6)
+- [QD-V480-COMPLIANCE: kariricode/notification](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/notification](docs/quality/QD-V460-COMPLIANCE.md)
 - [KaririCode\Notification — Documentation](docs/README.md)
 

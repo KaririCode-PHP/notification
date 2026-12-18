@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Notification\Tests\Unit;
 
 use KaririCode\Email\Address;
-use KaririCode\Notification\Exception\InvalidNotificationException;
+use KaririCode\Notification\Exception\InvalidChannelNameException;
+use KaririCode\Notification\Exception\InvalidRecipientIdException;
 use KaririCode\Notification\Recipient;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -53,7 +54,7 @@ final class RecipientTest extends TestCase
     #[DataProvider('invalidIds')]
     public function anIdBreakingTheRuleIsRefused(string $id): void
     {
-        $this->expectExceptionObject(InvalidNotificationException::invalidRecipientId());
+        $this->expectExceptionObject(InvalidRecipientIdException::malformed());
 
         Recipient::of($id);
     }
@@ -80,7 +81,7 @@ final class RecipientTest extends TestCase
     #[DataProvider('invalidChannelNames')]
     public function aChannelNameBreakingTheRuleIsRefused(string $channel): void
     {
-        $this->expectExceptionObject(InvalidNotificationException::invalidChannelName());
+        $this->expectExceptionObject(InvalidChannelNameException::malformed($channel));
 
         Recipient::of('u')->withRoute($channel, new stdClass());
     }

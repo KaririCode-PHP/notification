@@ -57,3 +57,10 @@ address or a name.
 - kariricode/exception CODE-BLOCKS.md:
   https://github.com/KaririCode-PHP/exception/blob/main/CODE-BLOCKS.md
 - KaririCode Specification 4.6.0, E-047.
+
+## Amendment — 3.0.0 (2026-12-18)
+
+ADR-006 gives each code its own final class: the two exceptions of this
+record become interfaces of the same names, and 4201 to 4203 become
+Configuration failures. The block, its layout and the rule that keeps a
+recipient's id out of messages stay as this record decided.

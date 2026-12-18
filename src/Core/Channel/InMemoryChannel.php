@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Notification\Core\Channel;
 
 use KaririCode\Notification\Core\Result\ChannelResult;
-use KaririCode\Notification\Exception\InvalidNotificationException;
+use KaririCode\Notification\Exception\InvalidChannelNameException;
 use KaririCode\Notification\Notification;
 use KaririCode\Notification\Recipient;
 use Override;
@@ -38,11 +38,11 @@ final class InMemoryChannel implements Channel
     /** @var list<array{notification: Notification, recipient: Recipient}> */
     public private(set) array $sent = [];
 
-    /** @throws InvalidNotificationException when the name breaks the channel rule */
+    /** @throws InvalidChannelNameException when the name breaks the channel rule */
     public function __construct(private readonly string $name)
     {
         if (preg_match(Recipient::CHANNEL_NAME, $name) !== 1) {
-            throw InvalidNotificationException::invalidChannelName();
+            throw InvalidChannelNameException::malformed($name);
         }
     }
 

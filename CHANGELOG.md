@@ -4,6 +4,42 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] — 2026-12-18
+
+Conformance with KaririCode Specification 4.8.1: each failure has its own
+final class, and the package moves to kariricode/email 3.0 and
+kariricode/webhook 3.0. Notifications, recipients, the notifier and the
+results behave as before.
+
+### Changed
+
+- **Breaking:** one final class per code (§8.4, E-073, E-074; ADR-006):
+  `InvalidRecipientIdException`, `InvalidChannelNameException`,
+  `InvalidNotificationTypeException`, `InvalidChannelListException`,
+  `NoChannelsException`, `DuplicateChannelException` and
+  `UnknownChannelException`, built by named constructors that take no text
+  from their callers. `InvalidNotificationException` and
+  `NotificationConfigurationException` become interfaces of the same
+  names, so a `catch` of them keeps working. The README's "Upgrading from
+  2.x" maps every 2.x named constructor.
+- **Breaking:** 4201 to 4203 are Configuration failures instead of
+  Validation ones (E-076): a channel's name, a notification's type and its
+  list of channels are written in the application's code.
+- The messages of 4201 to 4203 name the channel or the type at fault,
+  quoted, which is also typed data (`$channel`, `$type`).
+- **Breaking:** requires kariricode/email ^3.0 and kariricode/webhook
+  ^3.0; the failures the channels' results carry are theirs.
+- Declares KaririCode Specification 4.8.1; the toolchain is kcode 1.9.0.
+- The lock moves to kariricode/contract 2.17.1, kariricode/exception 2.2.1,
+  kariricode/email 3.0.0 and kariricode/webhook 3.0.0.
+
+### Added
+
+- `tests/Conformance/ExceptionShapeTest.php` keeps the exceptions to §8.4
+  on every run and `TestNamesTest.php` the test names to §19.8;
+  `tests/Unit/Exception/NamedConstructorsTest.php` checks the code, the
+  family, the message and the data of every named constructor.
+
 ## [2.0.0] — 2026-12-17
 
 The folders of `src/` follow the project structure of the KaririCode
@@ -66,6 +102,7 @@ design.
 - `Exception\NotificationCode` and two exceptions on the family bases of
   kariricode/exception, block 4200–4299 under the prefix NT.
 
+[3.0.0]: https://github.com/KaririCode-PHP/notification/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/KaririCode-PHP/notification/compare/v1.0.1...v2.0.0
 [1.0.1]: https://github.com/KaririCode-PHP/notification/releases/tag/v1.0.1
 [1.0.0]: https://github.com/KaririCode-PHP/notification/releases/tag/v1.0.0
