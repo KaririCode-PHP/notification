@@ -34,7 +34,7 @@ PHPStan and Psalm run without a baseline, and the complexity baseline
 
 `composer update --prefer-lowest` resolves kariricode/contract 2.14.1,
 kariricode/exception 2.1.4, kariricode/email 3.0.0, kariricode/webhook
-1.0.0 and psr/clock 1.0.0; the suites pass on them (108 tests). CI repeats
+3.0.0 and psr/clock 1.0.0; the suites pass on them (108 tests). CI repeats
 this on PHP 8.5.
 
 ## The channels
