@@ -1,11 +1,11 @@
 # QD-V480-COMPLIANCE: kariricode/notification
 
 Quality record against KaririCode Specification 4.8.1 (§29.4), written from
-measured runs: a local run of the pull request at `96699792aa84a5f44930cde1c07a9eac156a54c7`
-(2026-12-18), on PHP 8.4.28 with KaririCode Devkit 1.9.0 (`kcode.phar`, SHA-256
+measured runs: the CI run of `main` at `eab4a0b35e771f88b07892a346c3c72d80f3c9d3`
+(2026-12-18), [run 50252852753](https://github.com/KaririCode-PHP/notification/actions/runs/50252852753), on PHP 8.4.29 with
+KaririCode Devkit 1.9.0 (`kcode.phar`, SHA-256
 `a60e91f4e53086d371afae19967cfca9de83092665de304c2cfe7f8d24176d4b`) and the
-tools locked in `devkit.lock`; the CI run of `main` replaces it before
-the release.
+tools locked in `devkit.lock`. The component version is 3.0.0, released from this revision.
 
 **Status: PASS** — every §29.1 check that applies ran and passed.
 
@@ -19,7 +19,7 @@ the release.
 | Static analysis | `composer phpstan` | level max, 0 errors, no baseline | no errors | pass |
 | Type coverage | `composer psalm` | error level 1, 0 errors, no baseline | no errors | pass |
 | Complexity | `composer complexity` | §13 budgets | 50 methods within the §13 budgets of the Specification 4.8.0; 0 accepted breaches | pass |
-| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 27 file(s) in 45 ms, 0 finding(s), 0 accepted by the baseline | pass |
+| Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 27 file(s) in 17 ms, 0 finding(s), 0 accepted by the baseline | pass |
 | Instruction counts | `kcode perf:cachegrind` | the declared benchmarks against their baseline | none declared: the README states no performance number, and the component is not on the request path: an application notifies per event it chooses, not on every request it serves (E-078) | not applicable |
 | Tests | `composer test` | every suite passes; failOn* set | 108 tests, 313 assertions (unit, conformance) | pass |
 | Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | covered-code MSI 100%, mutation code coverage 100%, 0 escaped | pass |
@@ -33,8 +33,8 @@ PHPStan and Psalm run without a baseline, and the complexity baseline
 ## Lowest dependencies
 
 `composer update --prefer-lowest` resolves kariricode/contract 2.14.1,
-kariricode/exception 2.1.4, kariricode/email 1.0.0, kariricode/webhook
-1.0.0 and psr/clock 1.0.0; the suites pass on them (96 tests). CI repeats
+kariricode/exception 2.1.4, kariricode/email 3.0.0, kariricode/webhook
+1.0.0 and psr/clock 1.0.0; the suites pass on them (108 tests). CI repeats
 this on PHP 8.5.
 
 ## The channels
@@ -51,7 +51,7 @@ connection, a refused address and a last attempt each give their result.
 ## Reproduction
 
 CI repeats every row above on each push to `main` and on each pull request
-(the local run).
+([run 50252852753](https://github.com/KaririCode-PHP/notification/actions/runs/50252852753)).
 
 ## Not automated
 
