@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Notification;
 
-use KaririCode\Notification\Exception\InvalidNotificationException;
+use KaririCode\Notification\Exception\InvalidChannelNameException;
+use KaririCode\Notification\Exception\InvalidRecipientIdException;
 
 /**
  * Who a notification is for, and where each channel reaches them: an id,
@@ -46,11 +47,11 @@ final readonly class Recipient
      */
     private function __construct(public string $id, public array $routes) {}
 
-    /** @throws InvalidNotificationException when the id breaks its rule */
+    /** @throws InvalidRecipientIdException when the id breaks its rule */
     public static function of(string $id): self
     {
         if ($id === '' || strlen($id) > 256 || preg_match('/\A[^\p{Cc}]*\z/u', $id) !== 1) {
-            throw InvalidNotificationException::invalidRecipientId();
+            throw InvalidRecipientIdException::malformed();
         }
 
         return new self($id, []);
@@ -59,12 +60,12 @@ final readonly class Recipient
     /**
      * The recipient with a route for a channel, replacing any route it had for it.
      *
-     * @throws InvalidNotificationException when the channel name breaks its rule
+     * @throws InvalidChannelNameException when the channel name breaks its rule
      */
     public function withRoute(string $channel, object $route): self
     {
         if (preg_match(self::CHANNEL_NAME, $channel) !== 1) {
-            throw InvalidNotificationException::invalidChannelName();
+            throw InvalidChannelNameException::malformed($channel);
         }
 
         return new self($this->id, [...$this->routes, $channel => $route]);

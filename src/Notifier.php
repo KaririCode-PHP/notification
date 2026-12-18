@@ -9,8 +9,12 @@ use KaririCode\Notification\Core\Result\ChannelResult;
 use KaririCode\Notification\Core\Result\ChannelStatus;
 use KaririCode\Notification\Core\Result\NotificationResult;
 use KaririCode\Notification\Core\Result\SkipReason;
-use KaririCode\Notification\Exception\InvalidNotificationException;
-use KaririCode\Notification\Exception\NotificationConfigurationException;
+use KaririCode\Notification\Exception\DuplicateChannelException;
+use KaririCode\Notification\Exception\InvalidChannelListException;
+use KaririCode\Notification\Exception\InvalidChannelNameException;
+use KaririCode\Notification\Exception\InvalidNotificationTypeException;
+use KaririCode\Notification\Exception\NoChannelsException;
+use KaririCode\Notification\Exception\UnknownChannelException;
 
 /**
  * Sends a notification to a recipient over the channels it asks for, in its
@@ -52,8 +56,9 @@ final readonly class Notifier
     /**
      * @param list<Channel> $channels the channels, each under its own name
      *
-     * @throws NotificationConfigurationException when there is no channel, or two share a name
-     * @throws InvalidNotificationException when a channel's name breaks the rule
+     * @throws NoChannelsException when there is no channel
+     * @throws DuplicateChannelException when two channels share a name
+     * @throws InvalidChannelNameException when a channel's name breaks the rule
      */
     public function __construct(array $channels, private Preferences $preferences = new AllowAll())
     {
@@ -63,33 +68,34 @@ final readonly class Notifier
             $name = $channel->name();
 
             if (preg_match(Recipient::CHANNEL_NAME, $name) !== 1) {
-                throw InvalidNotificationException::invalidChannelName();
+                throw InvalidChannelNameException::malformed($name);
             }
 
             if (isset($byName[$name])) {
-                throw NotificationConfigurationException::duplicateChannel($name);
+                throw DuplicateChannelException::named($name);
             }
 
             $byName[$name] = $channel;
         }
 
         if ($byName === []) {
-            throw NotificationConfigurationException::noChannels();
+            throw NoChannelsException::forNotifier();
         }
 
         $this->channels = $byName;
     }
 
     /**
-     * @throws InvalidNotificationException when the type or the list of channels breaks a rule
-     * @throws NotificationConfigurationException when the notification asks for a channel the notifier lacks
+     * @throws InvalidNotificationTypeException when the type breaks its rule
+     * @throws InvalidChannelListException when the list of channels breaks a rule
+     * @throws UnknownChannelException when the notification asks for a channel the notifier lacks
      */
     public function notify(Recipient $recipient, Notification $notification, Strategy $strategy = Strategy::All): NotificationResult
     {
         $type = $notification->type();
 
         if (preg_match(self::TYPE, $type) !== 1) {
-            throw InvalidNotificationException::invalidType();
+            throw InvalidNotificationTypeException::malformed($type);
         }
 
         $results = [];
@@ -122,7 +128,7 @@ final readonly class Notifier
      *
      * @return array<string, Channel>
      *
-     * @throws InvalidNotificationException|NotificationConfigurationException
+     * @throws InvalidChannelListException|UnknownChannelException
      */
     private function select(array $names): array
     {
@@ -130,14 +136,14 @@ final readonly class Notifier
 
         foreach ($names as $name) {
             if (preg_match(Recipient::CHANNEL_NAME, $name) !== 1) {
-                throw InvalidNotificationException::invalidChannelList('each must be a channel name');
+                throw InvalidChannelListException::notAChannelName($name);
             }
 
             if (isset($selected[$name])) {
-                throw InvalidNotificationException::invalidChannelList('a channel may appear once');
+                throw InvalidChannelListException::channelTwice($name);
             }
 
-            $selected[$name] = $this->channels[$name] ?? throw NotificationConfigurationException::unknownChannel($name);
+            $selected[$name] = $this->channels[$name] ?? throw UnknownChannelException::named($name);
         }
 
         return $selected;

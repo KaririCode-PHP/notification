@@ -8,7 +8,7 @@ use KaririCode\Email\Address;
 use KaririCode\Email\Core\Smtp\SmtpReply;
 use KaririCode\Email\Core\Transport\InMemoryTransport;
 use KaririCode\Email\Exception\AuthenticationFailedException;
-use KaririCode\Email\Exception\ConnectionFailedException;
+use KaririCode\Email\Exception\ConnectFailedException;
 use KaririCode\Email\Exception\DeliveryDeferredException;
 use KaririCode\Email\Exception\DeliveryRejectedException;
 use KaririCode\Email\Exception\DeliveryUncertainException;
@@ -20,7 +20,7 @@ use KaririCode\Notification\Core\Channel\EmailChannel;
 use KaririCode\Notification\Core\Result\ChannelResult;
 use KaririCode\Notification\Core\Result\ChannelStatus;
 use KaririCode\Notification\Core\Result\SkipReason;
-use KaririCode\Notification\Exception\InvalidNotificationException;
+use KaririCode\Notification\Exception\InvalidChannelNameException;
 use KaririCode\Notification\Recipient;
 use KaririCode\Notification\Tests\Support\BrokenContent;
 use KaririCode\Notification\Tests\Support\FailingTransport;
@@ -88,7 +88,7 @@ final class EmailChannelTest extends TestCase
         $reply = new SmtpReply(451, ['4.3.0 try again later']);
 
         yield 'deferred by the server' => [DeliveryDeferredException::byReply('RCPT', $reply), true];
-        yield 'no connection' => [ConnectionFailedException::connectFailed(111), true];
+        yield 'no connection' => [ConnectFailedException::withError(111), true];
         yield 'a timeout' => [SmtpTimeoutException::after(30.0), true];
         yield 'rejected by the server' => [DeliveryRejectedException::byReply('RCPT', new SmtpReply(550, ['5.1.1 no such user'])), false];
         yield 'credentials refused' => [AuthenticationFailedException::rejected(new SmtpReply(535, ['5.7.8 bad credentials'])), false];
@@ -120,7 +120,7 @@ final class EmailChannelTest extends TestCase
     {
         self::assertSame('email', new EmailChannel(new InMemoryTransport())->name());
 
-        $this->expectExceptionObject(InvalidNotificationException::invalidChannelName());
+        $this->expectExceptionObject(InvalidChannelNameException::malformed('E-mail'));
 
         new EmailChannel(new InMemoryTransport(), 'E-mail');
     }

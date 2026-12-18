@@ -13,8 +13,13 @@ use KaririCode\Notification\Core\Result\ChannelResult;
 use KaririCode\Notification\Core\Result\ChannelStatus;
 use KaririCode\Notification\Core\Result\NotificationResult;
 use KaririCode\Notification\Core\Result\SkipReason;
-use KaririCode\Notification\Exception\InvalidNotificationException;
+use KaririCode\Notification\Exception\DuplicateChannelException;
+use KaririCode\Notification\Exception\InvalidChannelListException;
+use KaririCode\Notification\Exception\InvalidChannelNameException;
+use KaririCode\Notification\Exception\InvalidNotificationTypeException;
+use KaririCode\Notification\Exception\NoChannelsException;
 use KaririCode\Notification\Exception\NotificationConfigurationException;
+use KaririCode\Notification\Exception\UnknownChannelException;
 use KaririCode\Notification\Notifier;
 use KaririCode\Notification\Recipient;
 use KaririCode\Notification\Strategy;
@@ -134,7 +139,7 @@ final class NotifierTest extends TestCase
     #[Test]
     public function aNotifierNeedsAChannel(): void
     {
-        $this->expectExceptionObject(NotificationConfigurationException::noChannels());
+        $this->expectExceptionObject(NoChannelsException::forNotifier());
 
         new Notifier([]);
     }
@@ -142,7 +147,7 @@ final class NotifierTest extends TestCase
     #[Test]
     public function twoChannelsMayNotShareAName(): void
     {
-        $this->expectExceptionObject(NotificationConfigurationException::duplicateChannel('email'));
+        $this->expectExceptionObject(DuplicateChannelException::named('email'));
 
         new Notifier([new InMemoryChannel('email'), new InMemoryChannel('sms'), new InMemoryChannel('email')]);
     }
@@ -162,7 +167,7 @@ final class NotifierTest extends TestCase
             }
         };
 
-        $this->expectExceptionObject(InvalidNotificationException::invalidChannelName());
+        $this->expectExceptionObject(InvalidChannelNameException::malformed('Bad Name'));
 
         new Notifier([$badlyNamed]);
     }
@@ -176,26 +181,26 @@ final class NotifierTest extends TestCase
             new Notifier([$sms])->notify(Recipient::of('u'), new PlainNotice(['sms', 'fax']));
             self::fail('an unknown channel was accepted');
         } catch (NotificationConfigurationException $e) {
-            self::assertEquals(NotificationConfigurationException::unknownChannel('fax'), $e);
+            self::assertEquals(UnknownChannelException::named('fax'), $e);
         }
 
         self::assertSame([], $sms->sent, 'the list is checked before any channel is tried');
     }
 
-    /** @return iterable<string, array{list<string>, string}> */
+    /** @return iterable<string, array{list<string>, InvalidChannelListException}> */
     public static function invalidLists(): iterable
     {
-        yield 'a name that is not one' => [['sms', 'Push'], 'each must be a channel name'];
-        yield 'an empty name' => [[''], 'each must be a channel name'];
-        yield 'a channel twice' => [['sms', 'sms'], 'a channel may appear once'];
+        yield 'a name that is not one' => [['sms', 'Push'], InvalidChannelListException::notAChannelName('Push')];
+        yield 'an empty name' => [[''], InvalidChannelListException::notAChannelName('')];
+        yield 'a channel twice' => [['sms', 'sms'], InvalidChannelListException::channelTwice('sms')];
     }
 
     /** @param list<string> $channels */
     #[Test]
     #[DataProvider('invalidLists')]
-    public function theListOfChannelsMustBeDistinctNames(array $channels, string $rule): void
+    public function theListOfChannelsMustBeDistinctNames(array $channels, InvalidChannelListException $failure): void
     {
-        $this->expectExceptionObject(InvalidNotificationException::invalidChannelList($rule));
+        $this->expectExceptionObject($failure);
 
         new Notifier([new InMemoryChannel('sms')])->notify(Recipient::of('u'), new PlainNotice($channels));
     }
@@ -213,7 +218,7 @@ final class NotifierTest extends TestCase
     #[DataProvider('invalidTypes')]
     public function theTypeMustBeDotSeparatedSegments(string $type): void
     {
-        $this->expectExceptionObject(InvalidNotificationException::invalidType());
+        $this->expectExceptionObject(InvalidNotificationTypeException::malformed($type));
 
         new Notifier([new InMemoryChannel('sms')])->notify(Recipient::of('u'), new PlainNotice(['sms'], $type));
     }

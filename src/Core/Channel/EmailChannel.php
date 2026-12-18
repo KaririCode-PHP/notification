@@ -11,7 +11,7 @@ use KaririCode\Email\Exception\MailException;
 use KaririCode\Exception\Category;
 use KaririCode\Notification\Core\Result\ChannelResult;
 use KaririCode\Notification\Core\Result\SkipReason;
-use KaririCode\Notification\Exception\InvalidNotificationException;
+use KaririCode\Notification\Exception\InvalidChannelNameException;
 use KaririCode\Notification\Notification;
 use KaririCode\Notification\Recipient;
 use Override;
@@ -47,11 +47,11 @@ final readonly class EmailChannel implements Channel
 {
     private const array TRANSIENT = [Category::Runtime, Category::DeadlineExceeded, Category::ResourceExhausted];
 
-    /** @throws InvalidNotificationException when the name breaks the channel rule */
+    /** @throws InvalidChannelNameException when the name breaks the channel rule */
     public function __construct(private Transport $transport, private string $name = 'email')
     {
         if (preg_match(Recipient::CHANNEL_NAME, $name) !== 1) {
-            throw InvalidNotificationException::invalidChannelName();
+            throw InvalidChannelNameException::malformed($name);
         }
     }
 

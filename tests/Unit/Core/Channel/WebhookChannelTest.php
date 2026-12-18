@@ -9,7 +9,7 @@ use KaririCode\Notification\Core\Channel\WebhookChannel;
 use KaririCode\Notification\Core\Result\ChannelResult;
 use KaririCode\Notification\Core\Result\ChannelStatus;
 use KaririCode\Notification\Core\Result\SkipReason;
-use KaririCode\Notification\Exception\InvalidNotificationException;
+use KaririCode\Notification\Exception\InvalidChannelNameException;
 use KaririCode\Notification\Recipient;
 use KaririCode\Notification\Tests\Support\BrokenContent;
 use KaririCode\Notification\Tests\Support\FixedClock;
@@ -24,7 +24,7 @@ use KaririCode\Webhook\Core\Delivery\Outcome;
 use KaririCode\Webhook\Core\Delivery\RetrySchedule;
 use KaririCode\Webhook\Core\Delivery\WebhookResponse;
 use KaririCode\Webhook\Exception\AddressRejectedException;
-use KaririCode\Webhook\Exception\ConnectionFailedException;
+use KaririCode\Webhook\Exception\ConnectionLostException;
 use KaririCode\Webhook\Exception\DeliveryFailedException;
 use KaririCode\Webhook\Exception\EndpointGoneException;
 use KaririCode\Webhook\Exception\EndpointThrottledException;
@@ -101,7 +101,7 @@ final class WebhookChannelTest extends TestCase
     #[Test]
     public function aLostConnectionIsRetryable(): void
     {
-        $lost = ConnectionFailedException::connectionLost();
+        $lost = ConnectionLostException::beforeResponse();
         $result = self::channel(new ScriptedSender($lost))->send(new InvoicePaid(), self::acme());
 
         self::assertSame([ChannelStatus::Failed, true, $lost], [$result->status, $result->retryable, $result->failure]);
@@ -153,7 +153,7 @@ final class WebhookChannelTest extends TestCase
         self::assertSame('webhook', new WebhookChannel($dispatcher)->name());
         self::assertSame('partner-hooks', new WebhookChannel($dispatcher, 'partner-hooks')->name());
 
-        $this->expectExceptionObject(InvalidNotificationException::invalidChannelName());
+        $this->expectExceptionObject(InvalidChannelNameException::malformed('web hook'));
 
         new WebhookChannel($dispatcher, 'web hook');
     }

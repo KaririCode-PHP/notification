@@ -6,7 +6,7 @@ namespace KaririCode\Notification\Core\Channel;
 
 use KaririCode\Notification\Core\Result\ChannelResult;
 use KaririCode\Notification\Core\Result\SkipReason;
-use KaririCode\Notification\Exception\InvalidNotificationException;
+use KaririCode\Notification\Exception\InvalidChannelNameException;
 use KaririCode\Notification\Notification;
 use KaririCode\Notification\Recipient;
 use KaririCode\Webhook\Core\Delivery\Dispatcher;
@@ -43,11 +43,11 @@ use Override;
  */
 final readonly class WebhookChannel implements Channel
 {
-    /** @throws InvalidNotificationException when the name breaks the channel rule */
+    /** @throws InvalidChannelNameException when the name breaks the channel rule */
     public function __construct(private Dispatcher $dispatcher, private string $name = 'webhook')
     {
         if (preg_match(Recipient::CHANNEL_NAME, $name) !== 1) {
-            throw InvalidNotificationException::invalidChannelName();
+            throw InvalidChannelNameException::malformed($name);
         }
     }
 

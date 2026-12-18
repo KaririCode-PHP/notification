@@ -1,6 +1,6 @@
 # KaririCode\Notification — Documentation
 
-Where each decision about `kariricode/notification` 2.0.0 is written down, and how to verify it. The package follows KaririCode Specification 4.6.0 and ARFA 1.3 level 1, and sends notifications through kariricode/email and kariricode/webhook.
+Where each decision about `kariricode/notification` 3.0.0 is written down, and how to verify it. The package follows KaririCode Specification 4.8.1 and ARFA 1.3 level 1, and sends notifications through kariricode/email and kariricode/webhook.
 
 ## Architecture
 
@@ -23,7 +23,7 @@ Where each decision about `kariricode/notification` 2.0.0 is written down, and h
           │                         │
           ▼                         ▼
    NotificationResult: one ChannelResult per channel, retryable and retryAt  (ADR-003)
-   errors → NotificationException: two exceptions, [NT_42xx]  (ADR-005)
+   errors → NotificationException: one final class per code, [NT_42xx]  (ADR-005, ADR-006)
 ```
 
 ## Documents
@@ -35,7 +35,9 @@ Where each decision about `kariricode/notification` 2.0.0 is written down, and h
 | [ADR-003](adr/ADR-003-results-not-exceptions.md) | Why a failed delivery is a result, and what each channel gives for each outcome |
 | [ADR-004](adr/ADR-004-scope-and-the-compatibility-promise.md) | What 1.0.0 leaves out, and what a 1.x release may not change |
 | [ADR-005](adr/ADR-005-exceptions-and-the-nt-code-block.md) | Which family each exception belongs to, and how the NT block is laid out |
+| [ADR-006](adr/ADR-006-one-class-per-failure.md) | Why each code has its own final class, and why 4201 to 4203 are Configuration failures |
 | [SPEC-001](spec/SPEC-001-notification.md) | Normative behaviour: the types, recipients, the notifier, the channels and their results |
+| [QD-V480](quality/QD-V480-COMPLIANCE.md) | Specification 4.8.1 gate evidence, with its status |
 | [QD-V460](quality/QD-V460-COMPLIANCE.md) | Specification 4.6.0 gate evidence, with its status |
 | [SECURITY](../SECURITY.md) | How to report a vulnerability; the threat model and the ASVS map |
 
@@ -58,10 +60,10 @@ kariricode-notification/
 │   ├── Core/
 │   │   ├── Channel/      Channel, EmailChannel, ToEmail, WebhookChannel, ToWebhook, InMemoryChannel
 │   │   └── Result/       NotificationResult, ChannelResult, ChannelStatus, SkipReason
-│   └── Exception/        NotificationCode, NotificationException and two exceptions
+│   └── Exception/        NotificationCode, NotificationException, two interfaces and seven exceptions
 ├── tests/
 │   ├── Unit/             the recipient, the notifier, the results, each channel, the exceptions
-│   ├── Conformance/      Specification 4.6.0 rules over src/, the code block registry
+│   ├── Conformance/      Specification 4.8.1 rules over src/, the exception shape, the test names, the code block registry
 │   └── Support/          sample notifications, a failing transport, a scripted webhook sender, preferences
 └── docs/                 ADRs, SPEC-001, the quality record
 ```

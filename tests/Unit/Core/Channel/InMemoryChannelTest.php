@@ -6,7 +6,7 @@ namespace KaririCode\Notification\Tests\Unit\Core\Channel;
 
 use KaririCode\Notification\Core\Channel\InMemoryChannel;
 use KaririCode\Notification\Core\Result\ChannelResult;
-use KaririCode\Notification\Exception\InvalidNotificationException;
+use KaririCode\Notification\Exception\InvalidChannelNameException;
 use KaririCode\Notification\Recipient;
 use KaririCode\Notification\Tests\Support\PlainNotice;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -34,7 +34,7 @@ final class InMemoryChannelTest extends TestCase
     #[Test]
     public function theNameFollowsTheChannelRule(): void
     {
-        $this->expectExceptionObject(InvalidNotificationException::invalidChannelName());
+        $this->expectExceptionObject(InvalidChannelNameException::malformed(''));
 
         new InMemoryChannel('');
     }

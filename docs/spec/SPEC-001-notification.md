@@ -1,8 +1,8 @@
-# SPEC-001 — kariricode/notification 2.0.0
+# SPEC-001 — kariricode/notification 3.0.0
 
 **Status:** Accepted
-**Date:** 2026-12-16
-**Specification:** KaririCode Specification 4.6.0, ARFA 1.3 level 1
+**Date:** 2026-12-18 (2.0.0: 2026-12-16)
+**Specification:** KaririCode Specification 4.8.1, ARFA 1.3 level 1
 
 The normative behaviour of the package. "MUST" and "MUST NOT" are used as in
 RFC 2119; each rule names the test class that checks it.
@@ -37,7 +37,8 @@ render templates or speak to SMS or push providers (ADR-004).
 | `Core\Result\SkipReason` | `@api` | NotSupported, NoRoute, OptedOut, NotNeeded |
 | `Exception\NotificationCode` | `@api` | the codes 4200–4299 |
 | `Exception\NotificationException` | `@api` | the marker every exception implements |
-| two exceptions in `Exception\` | `@api` | §6 |
+| `Exception\InvalidNotificationException`, `Exception\NotificationConfigurationException` | `@api` | the interfaces of codes 4200–4203 and 4220–4222 (§6) |
+| seven exceptions in `Exception\` | `@api` | one final class per code (§6) |
 
 Every class is final; every class but `InMemoryChannel` and the
 exceptions is readonly (SpecConformanceTest).
@@ -99,8 +100,27 @@ and `retryable()` MUST keep the order of the channels (ResultsTest).
 
 ## 6. Errors
 
-Codes 4200–4299, prefix NT; the layout, the exceptions and their families
-are in ADR-005 and the README (ExceptionsTest, CodeBlockRegistryTest).
+Codes 4200–4299, prefix NT; the layout of the block is in ADR-005
+(CodeBlockRegistryTest).
+
+6.1. Each code MUST have its own final class on the kariricode/exception
+base of its family, with a private constructor that fixes the code, built
+only by named constructors, one per rule, that take no text from their
+callers (ADR-006; NamedConstructorsTest, ExceptionShapeTest).
+
+| Code | Exception | Interface | Family |
+|---|---|---|---|
+| 4200 | `InvalidRecipientIdException` | `InvalidNotificationException` | Validation |
+| 4201 | `InvalidChannelNameException` | `InvalidNotificationException` | Configuration |
+| 4202 | `InvalidNotificationTypeException` | `InvalidNotificationException` | Configuration |
+| 4203 | `InvalidChannelListException` | `InvalidNotificationException` | Configuration |
+| 4220 | `NoChannelsException` | `NotificationConfigurationException` | Configuration |
+| 4221 | `DuplicateChannelException` | `NotificationConfigurationException` | Configuration |
+| 4222 | `UnknownChannelException` | `NotificationConfigurationException` | Configuration |
+
+6.2. A message MUST state the rule; it MAY name the channel or the type at
+fault, quoted, and MUST NOT carry a recipient's id or a route
+(NamedConstructorsTest).
 
 ## 7. Conformance
 

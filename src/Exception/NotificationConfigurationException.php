@@ -4,52 +4,34 @@ declare(strict_types=1);
 
 namespace KaririCode\Notification\Exception;
 
-use KaririCode\Exception\ConfigurationException;
+// ── Exception: NotificationConfigurationException ────────────────────
+// A notifier set up wrong (codes 4220–4222).
+// ─────────────────────────────────────────────────────────────────────
 
 /**
- * A notifier that cannot do what it is asked: it has no channel, two of its
- * channels share a name, or a notification asks for a channel it does not
- * have. The setup must change; nothing was sent.
+ * A notifier set up wrong: no channel, two channels with one name, or a
+ * notification that asks for a channel the notifier does not have.
  *
- *     4220–4222  no channel, a duplicate name, an unknown channel
+ * Implemented by the final failures DuplicateChannelException (NT_4221),
+ * NoChannelsException (NT_4220), UnknownChannelException (NT_4222). Since
+ * 3.0.0 it is an interface: each failure is its own final class (ADR-006),
+ * and a catch of this name keeps working.
  *
- * Preconditions: built only through the named constructors. A channel name,
- * which the code chooses, is quoted.
+ * Preconditions: implemented only by the final exceptions of this
+ * namespace.
  *
- * Thread-safety: an exception belongs to the call that threw it.
+ * Thread-safety: an interface.
  *
  * Side effects: none.
  *
  * Example:
  *
- *     new Notifier([new InMemoryChannel('email'), new InMemoryChannel('email')]);
- *     // [NT_4221] Two channels are named "email"; a name picks one channel.
+ *     try { $notifier = new Notifier($channels); } catch (NotificationConfigurationException $e) { exit(78); }
  *
- * References: kariricode/exception ConfigurationException; ADR-002; ADR-005.
+ * References: KaririCode Specification 4.8.1 §8.4; ADR-005, ADR-006.
  *
  * @see https://github.com/KaririCode-PHP/exception
  *
  * @api
  */
-final class NotificationConfigurationException extends ConfigurationException implements NotificationException
-{
-    private function __construct(NotificationCode $code, string $message)
-    {
-        parent::__construct(errorCode: $code, message: $message);
-    }
-
-    public static function noChannels(): self
-    {
-        return new self(NotificationCode::NoChannels, 'A notifier needs at least one channel.');
-    }
-
-    public static function duplicateChannel(string $name): self
-    {
-        return new self(NotificationCode::DuplicateChannel, 'Two channels are named ' . self::quote($name) . '; a name picks one channel.');
-    }
-
-    public static function unknownChannel(string $name): self
-    {
-        return new self(NotificationCode::UnknownChannel, 'The notification asks for channel ' . self::quote($name) . ', which the notifier does not have.');
-    }
-}
+interface NotificationConfigurationException extends NotificationException {}

@@ -4,8 +4,8 @@
 
 | Version | Supported |
 |---|---|
-| 2.x | yes |
-| < 2.0 | no |
+| 3.x | yes |
+| < 3.0 | no |
 
 ## Reporting a vulnerability
 
@@ -67,5 +67,5 @@ and V12.
   artifact.
 - CI installs kcode with a verified checksum, pins every action by its full
   commit SHA and runs the dependency review on pull requests.
-- Release tags are created and signed by the maintainer (Specification 4.6
+- Release tags are created and signed by the maintainer (Specification 4.8
   §32.2).
