@@ -4,6 +4,14 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the package
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Adopt signed, attested DevKit 1.14.0 and its first-party cognitive
+  complexity check (E-099), retaining the ceiling of 15 and all other
+  locked tool packages. CI verifies signed release provenance.
+
 ## [3.0.0] — 2026-12-18
 
 Conformance with KaririCode Specification 4.8.1: each failure has its own
