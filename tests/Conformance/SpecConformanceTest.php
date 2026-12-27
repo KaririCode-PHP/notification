@@ -166,7 +166,7 @@ final class SpecConformanceTest extends TestCase
 
         foreach (self::types() as $type) {
             foreach (self::ownMethods($type) as $method) {
-                array_push($found, ...self::methodNameViolations($type, $method));
+                array_push($found, ...self::methodNameViolations($type->getShortName(), $method));
             }
         }
 
@@ -174,10 +174,10 @@ final class SpecConformanceTest extends TestCase
     }
 
     /** @return list<string> */
-    private static function methodNameViolations(ReflectionClass $type, ReflectionMethod $method): array
+    private static function methodNameViolations(string $typeName, ReflectionMethod $method): array
     {
         $found = [];
-        $name = $type->getShortName() . '::' . $method->getName();
+        $name = $typeName . '::' . $method->getName();
         $short = $method->getName();
 
         if (preg_match('/^get(?:[A-Z_]|$)/', $short) === 1 && $method->getNumberOfParameters() === 0) {
