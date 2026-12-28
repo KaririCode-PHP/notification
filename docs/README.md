@@ -1,6 +1,6 @@
 # KaririCode\Notification — Documentation
 
-Where each decision about `kariricode/notification` 3.0.0 is written down, and how to verify it. The package follows KaririCode Specification 4.8.1 and ARFA 1.3 level 1, and sends notifications through kariricode/email and kariricode/webhook.
+Where each decision about `kariricode/notification` 3.x is written down, and how to verify it. The package follows KaririCode Specification 4.8.1 and ARFA 1.3 level 1, and sends notifications through kariricode/email and kariricode/webhook.
 
 ## Architecture
 
