@@ -274,7 +274,8 @@ final class SpecConformanceTest extends TestCase
         $found = [];
 
         foreach (self::files() as $relative => $file) {
-            preg_match_all('/\bnew\s+\\\\?(\w+(?:Exception|Error))\s*\(/', (string) file_get_contents($file), $creations);
+            // Without comments: the examples of the docblocks create PHP's own exceptions
+            preg_match_all('/\bnew\s+\\\\?(\w+(?:Exception|Error))\s*\(/', php_strip_whitespace($file), $creations);
 
             foreach ($creations[1] as $class) {
                 $found[] = $relative . ': ' . $class;
