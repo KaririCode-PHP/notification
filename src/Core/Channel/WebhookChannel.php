@@ -31,9 +31,56 @@ use Override;
  *
  * Example:
  *
- *     $webhook = new WebhookChannel(new Dispatcher());
- *     $result = $webhook->send($invoicePaid, $acme);
- *     $result->retryAt;   // when to call the dispatcher again, if it failed
+ * ```php
+ * use KaririCode\Notification\Core\Channel\ToWebhook;
+ * use KaririCode\Notification\Core\Channel\WebhookChannel;
+ * use KaririCode\Notification\Core\Result\ChannelStatus;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Recipient;
+ * use KaririCode\Webhook\Core\Delivery\Dispatcher;
+ * use KaririCode\Webhook\Core\Delivery\Endpoint;
+ * use KaririCode\Webhook\Core\Delivery\EndpointUrl;
+ * use KaririCode\Webhook\Core\Delivery\Sender;
+ * use KaririCode\Webhook\Core\Delivery\WebhookRequest;
+ * use KaririCode\Webhook\Core\Delivery\WebhookResponse;
+ * use KaririCode\Webhook\Secret;
+ * use KaririCode\Webhook\WebhookMessage;
+ *
+ * final class InvoicePaid implements Notification, ToWebhook
+ * {
+ *     public function type(): string
+ *     {
+ *         return 'invoice.paid';
+ *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['webhook'];
+ *     }
+ *
+ *     public function toWebhook(Recipient $recipient): WebhookMessage
+ *     {
+ *         $paidAt = new DateTimeImmutable('2026-03-01T12:00:00Z');
+ *
+ *         return WebhookMessage::create('invoice.paid', ['invoice' => 1042], $paidAt, 'evt_1042');
+ *     }
+ * }
+ * // answers in place of the recipient's server; new Dispatcher() sends over HTTPS
+ * $sender = new class implements Sender {
+ *     public function send(WebhookRequest $request): WebhookResponse
+ *     {
+ *         return new WebhookResponse(200);
+ *     }
+ * };
+ * $endpoint = new Endpoint(EndpointUrl::parse('https://hooks.example.net/in'), Secret::generate());
+ * $acme = Recipient::of('account:7')->withRoute('webhook', $endpoint);
+ *
+ * $channel = new WebhookChannel(new Dispatcher($sender));
+ * $result = $channel->send(new InvoicePaid(), $acme);
+ *
+ * assert($result->status === ChannelStatus::Sent);
+ * assert($result->receipt->status === 200);
+ * ```
  *
  * References: kariricode/webhook ADR-005 (outcomes); ADR-003.
  *

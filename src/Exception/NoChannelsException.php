@@ -29,7 +29,20 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new Notifier([]);   // NoChannelsException NT_4220
+ * ```php
+ * use KaririCode\Notification\Exception\NoChannelsException;
+ * use KaririCode\Notification\Exception\NotificationCode;
+ * use KaririCode\Notification\Notifier;
+ *
+ * try {
+ *     new Notifier([]);
+ * } catch (NoChannelsException $e) {
+ *     $refused = $e;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused->errorCode === NotificationCode::NoChannels);
+ * ```
  *
  * References: ADR-002; KaririCode Specification 4.8.1 §8.4; ADR-005,
  * ADR-006.

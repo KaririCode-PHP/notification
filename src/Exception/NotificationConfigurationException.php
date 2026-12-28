@@ -26,7 +26,20 @@ namespace KaririCode\Notification\Exception;
  *
  * Example:
  *
- *     try { $notifier = new Notifier($channels); } catch (NotificationConfigurationException $e) { exit(78); }
+ * ```php
+ * use KaririCode\Notification\Exception\NotificationCode;
+ * use KaririCode\Notification\Exception\NotificationConfigurationException;
+ * use KaririCode\Notification\Notifier;
+ *
+ * try {
+ *     new Notifier([]);
+ * } catch (NotificationConfigurationException $e) {
+ *     $refused = $e;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused->errorCode === NotificationCode::NoChannels);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-005, ADR-006.
  *

@@ -22,9 +22,17 @@ use Throwable;
  *
  * Example:
  *
- *     $email = ChannelResult::sent('email', $sentMessage);
- *     $hook = ChannelResult::failed('webhook', $delivery->failure, true, $delivery->retryAt);
- *     $hook->retryable;   // true: queue the webhook again at retryAt
+ * ```php
+ * use KaririCode\Notification\Core\Result\ChannelResult;
+ * use KaririCode\Notification\Core\Result\ChannelStatus;
+ *
+ * $retryAt = new DateTimeImmutable('2026-03-01T12:05:00Z');
+ * $failure = new RuntimeException('503 from the recipient');
+ * $result = ChannelResult::failed('webhook', $failure, retryable: true, retryAt: $retryAt);
+ *
+ * assert($result->status === ChannelStatus::Failed);
+ * assert($result->retryable && $result->retryAt === $retryAt);
+ * ```
  *
  * References: ADR-003.
  *

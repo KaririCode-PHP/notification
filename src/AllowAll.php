@@ -18,7 +18,27 @@ use Override;
  *
  * Example:
  *
- *     new AllowAll()->allows($recipient, $notification, 'email');   // true
+ * ```php
+ * use KaririCode\Notification\AllowAll;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Recipient;
+ *
+ * $invoicePaid = new class implements Notification {
+ *     public function type(): string
+ *     {
+ *         return 'invoice.paid';
+ *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['email'];
+ *     }
+ * };
+ *
+ * $allowed = new AllowAll()->allows(Recipient::of('user:42'), $invoicePaid, 'email');
+ *
+ * assert($allowed);
+ * ```
  *
  * References: ADR-002.
  *

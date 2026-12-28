@@ -36,9 +36,43 @@ use KaririCode\Notification\Exception\UnknownChannelException;
  *
  * Example:
  *
- *     $notifier = new Notifier([new EmailChannel($transport), new WebhookChannel(new Dispatcher())], $preferences);
- *     $result = $notifier->notify($ana, new InvoicePaid($invoice));
- *     $result->delivered();   // true when a channel sent
+ * ```php
+ * use KaririCode\Email\Address;
+ * use KaririCode\Email\Core\Transport\InMemoryTransport;
+ * use KaririCode\Email\Email;
+ * use KaririCode\Notification\Core\Channel\EmailChannel;
+ * use KaririCode\Notification\Core\Channel\ToEmail;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Notifier;
+ * use KaririCode\Notification\Recipient;
+ *
+ * final class InvoicePaid implements Notification, ToEmail
+ * {
+ *     public function type(): string
+ *     {
+ *         return 'invoice.paid';
+ *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['email'];
+ *     }
+ *
+ *     public function toEmail(Recipient $recipient, Address $to): Email
+ *     {
+ *         return new Email(new Address('billing@example.com'), 'Invoice 1042 is paid')
+ *             ->withTo($to)
+ *             ->withText('Thank you. Invoice 1042 is paid.');
+ *     }
+ * }
+ * $ana = Recipient::of('user:42')->withRoute('email', new Address('ana@example.net'));
+ *
+ * $notifier = new Notifier([new EmailChannel(new InMemoryTransport())]);
+ * $result = $notifier->notify($ana, new InvoicePaid());
+ *
+ * assert($result->delivered());
+ * assert($result->recipient === 'user:42');
+ * ```
  *
  * References: ADR-002; ADR-003.
  *

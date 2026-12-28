@@ -24,11 +24,15 @@ use KaririCode\Notification\Exception\InvalidRecipientIdException;
  *
  * Example:
  *
- *     $ana = Recipient::of('user:42')
- *         ->withRoute('email', new Address('ana@example.net', 'Ana Souza'))
- *         ->withRoute('webhook', new Endpoint(EndpointUrl::parse('https://hooks.example.net/in'), $secret));
- *     $ana->route('email');   // the Address
- *     $ana->route('sms');     // null
+ * ```php
+ * use KaririCode\Email\Address;
+ * use KaririCode\Notification\Recipient;
+ *
+ * $ana = Recipient::of('user:42')->withRoute('email', new Address('ana@example.net', 'Ana Souza'));
+ *
+ * assert($ana->route('email') instanceof Address);
+ * assert($ana->route('sms') === null);
+ * ```
  *
  * References: ADR-001.
  *

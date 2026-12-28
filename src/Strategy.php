@@ -20,7 +20,31 @@ namespace KaririCode\Notification;
  *
  * Example:
  *
- *     $notifier->notify($recipient, $loginCode, Strategy::FirstSuccess);
+ * ```php
+ * use KaririCode\Notification\Core\Channel\InMemoryChannel;
+ * use KaririCode\Notification\Core\Result\SkipReason;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Notifier;
+ * use KaririCode\Notification\Recipient;
+ * use KaririCode\Notification\Strategy;
+ *
+ * $invoicePaid = new class implements Notification {
+ *     public function type(): string
+ *     {
+ *         return 'invoice.paid';
+ *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['email', 'webhook'];
+ *     }
+ * };
+ *
+ * $notifier = new Notifier([new InMemoryChannel('email'), new InMemoryChannel('webhook')]);
+ * $result = $notifier->notify(Recipient::of('user:42'), $invoicePaid, Strategy::FirstSuccess);
+ *
+ * assert($result->channels[1]->skipReason === SkipReason::NotNeeded);
+ * ```
  *
  * References: ADR-002.
  *

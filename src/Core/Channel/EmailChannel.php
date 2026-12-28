@@ -33,8 +33,43 @@ use Override;
  *
  * Example:
  *
- *     $email = new EmailChannel(new SmtpTransport(SmtpSettings::submission('smtp.example.com', $credentials)));
- *     $email->send($invoicePaid, $ana);   // ChannelResult: sent, with the SentMessage
+ * ```php
+ * use KaririCode\Email\Address;
+ * use KaririCode\Email\Core\Transport\InMemoryTransport;
+ * use KaririCode\Email\Email;
+ * use KaririCode\Notification\Core\Channel\EmailChannel;
+ * use KaririCode\Notification\Core\Channel\ToEmail;
+ * use KaririCode\Notification\Core\Result\ChannelStatus;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Recipient;
+ *
+ * final class InvoicePaid implements Notification, ToEmail
+ * {
+ *     public function type(): string
+ *     {
+ *         return 'invoice.paid';
+ *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['email'];
+ *     }
+ *
+ *     public function toEmail(Recipient $recipient, Address $to): Email
+ *     {
+ *         return new Email(new Address('billing@example.com'), 'Invoice 1042 is paid')
+ *             ->withTo($to)
+ *             ->withText('Thank you. Invoice 1042 is paid.');
+ *     }
+ * }
+ * $ana = Recipient::of('user:42')->withRoute('email', new Address('ana@example.net'));
+ *
+ * $transport = new InMemoryTransport();   // in production, an SmtpTransport
+ * $result = new EmailChannel($transport)->send(new InvoicePaid(), $ana);
+ *
+ * assert($result->status === ChannelStatus::Sent);
+ * assert($transport->emails[0]->subject === 'Invoice 1042 is paid');
+ * ```
  *
  * References: kariricode/email ADR-004 (outcomes); kariricode/exception
  * Category; ADR-003.

@@ -21,9 +21,30 @@ namespace KaririCode\Notification\Core\Result;
  *
  * Example:
  *
- *     foreach ($result->channels as $channel) {
- *         $log->info($channel->channel . ': ' . $channel->status->value);   // "email: sent"
+ * ```php
+ * use KaririCode\Notification\Core\Channel\InMemoryChannel;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Notifier;
+ * use KaririCode\Notification\Recipient;
+ *
+ * $invoicePaid = new class implements Notification {
+ *     public function type(): string
+ *     {
+ *         return 'invoice.paid';
  *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['email'];
+ *     }
+ * };
+ *
+ * $notifier = new Notifier([new InMemoryChannel('email')]);
+ * $result = $notifier->notify(Recipient::of('user:42'), $invoicePaid);
+ * $line = $result->channels[0]->channel . ': ' . $result->channels[0]->status->value;
+ *
+ * assert($line === 'email: sent');
+ * ```
  *
  * References: ADR-003.
  *

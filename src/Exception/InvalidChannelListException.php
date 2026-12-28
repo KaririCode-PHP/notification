@@ -31,7 +31,36 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     $notifier->notify($ana, $notification);   // channels() of ['email', 'email']: InvalidChannelListException NT_4203
+ * ```php
+ * use KaririCode\Notification\Core\Channel\InMemoryChannel;
+ * use KaririCode\Notification\Exception\InvalidChannelListException;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Notifier;
+ * use KaririCode\Notification\Recipient;
+ *
+ * $invoicePaid = new class implements Notification {
+ *     public function type(): string
+ *     {
+ *         return 'invoice.paid';
+ *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['email', 'email'];
+ *     }
+ * };
+ * $notifier = new Notifier([new InMemoryChannel('email')]);
+ * $ana = Recipient::of('user:42');
+ *
+ * try {
+ *     $notifier->notify($ana, $invoicePaid);
+ * } catch (InvalidChannelListException $e) {
+ *     $refused = $e;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused->channel === 'email');
+ * ```
  *
  * References: ADR-001; ADR-002; KaririCode Specification 4.8.1 §8.4;
  * ADR-005, ADR-006.

@@ -30,7 +30,22 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new Notifier([new EmailChannel($a), new EmailChannel($b)]);   // DuplicateChannelException NT_4221
+ * ```php
+ * use KaririCode\Notification\Core\Channel\InMemoryChannel;
+ * use KaririCode\Notification\Exception\DuplicateChannelException;
+ * use KaririCode\Notification\Notifier;
+ *
+ * $channels = [new InMemoryChannel('email'), new InMemoryChannel('email')];
+ *
+ * try {
+ *     new Notifier($channels);
+ * } catch (DuplicateChannelException $e) {
+ *     $refused = $e;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused->channel === 'email');
+ * ```
  *
  * References: ADR-002; KaririCode Specification 4.8.1 §8.4; ADR-005,
  * ADR-006.
