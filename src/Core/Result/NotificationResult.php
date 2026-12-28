@@ -68,7 +68,8 @@ final readonly class NotificationResult
     }
 
     /**
-     * The channels that failed in a way another attempt can help.
+     * The channels that failed in a way another attempt can help, also when another channel sent: after
+     * Strategy::FirstSuccess, ask delivered() before trying them again.
      *
      * @return list<ChannelResult>
      */

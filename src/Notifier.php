@@ -27,7 +27,8 @@ use KaririCode\Notification\Exception\UnknownChannelException;
  *
  * The notifier sends now and keeps no state: an application that sends in
  * the background puts notify() in a job of its queue, and tries again the
- * channels whose result is retryable.
+ * channels whose result is retryable, after Strategy::FirstSuccess only when
+ * no channel sent.
  *
  * Preconditions: at least one channel, with distinct names. The content
  * methods, the preferences and the application's own channels do not throw:

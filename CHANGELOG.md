@@ -16,11 +16,14 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
   built by a named constructor. See its
   [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
-- Adopt signed, attested DevKit 1.15.0 and its first-party cognitive
-  complexity check (E-099), retaining the ceiling of 15 and all other
-  locked tool packages. CI verifies signed release provenance.
-- The tests of refusals are grouped as `fail-closed`, and `composer security`
-  runs them.
+  `kariricode/email` 3.1.0 and `kariricode/webhook` 3.1.0 are the first versions that accept 3.0, and each has a
+  security correction of its own, which its changelog describes;
+  `composer update kariricode/notification --with-all-dependencies` installs them.
+- `composer.json` declares the error code range, NT 4200–4299 (`extra.kariricode.error-code-range`).
+- For the development of this package only: `composer security` also runs the new `fail-closed` tests, where a
+  mistake, a refusal by the preferences or a missing route must send nothing; the cognitive complexity of a
+  method is at most 15 by the rule of DevKit (Specification 4.10.1, E-099); and CI verifies the installer of
+  DevKit against its signed tag, source commit, PHAR digest and attestation.
 - The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
   record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
   KaririCode DevKit 1.15.0, pinned by version and SHA-256.
@@ -28,7 +31,10 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Documentation
 
 - The README opens with what the library is for, its use cases and its feature
-  families (Specification 4.11.0 §17.2, E-101).
+  families (Specification 4.11.0 §17.2, E-101). It says when a recipient can get a
+  notification twice, when to try again after `Strategy::FirstSuccess`, what an
+  exception of your own code loses, and what of a result does not belong in a log.
+- Every public type has an example that runs.
 
 ## [3.0.1] — 2026-12-20
 

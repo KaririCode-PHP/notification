@@ -94,8 +94,9 @@ and [template](https://github.com/KaririCode-PHP/template), to render the conten
 ## Requirements
 
 PHP ^8.4, `kariricode/email` ^3.0 and `kariricode/webhook` ^3.0 (the two
-channels), and `kariricode/exception` ^3.0 (the family bases and the NT
-block of codes, which 2.1.4 registers).
+channels; Composer installs 3.1.0 or later of both, the first that accept
+Exception 3), and `kariricode/exception` ^3.0 (the family bases and the
+registry of the NT block of codes).
 
 ## Installation
 
@@ -268,6 +269,9 @@ one `ChannelResult` per channel asked for, in order.
 channels and `retryable()` the ones another attempt can help. The notifier
 keeps no state: an application that sends in the background runs
 `notify()` in a job of its queue, and tries the retryable channels again.
+After `Strategy::FirstSuccess`, do that only when `delivered()` is false:
+`retryable()` also lists a channel that failed before another one sent, and
+trying it again brings the notification a second time.
 
 ```php
 // illustrative — a queue job of the application
@@ -312,8 +316,8 @@ $notifier = new Notifier([
 - "Sent" means that the mail server or the endpoint took the notification, not that a
   person read it, or that the email reached the inbox.
 - `Strategy::FirstSuccess` goes on after any failure, also when a mail server took the
-  message without confirming it: in that case the recipient can get the notification
-  twice.
+  message without confirming it, or when the answer of a webhook endpoint was lost: in
+  these cases the recipient can get the notification twice.
 - A second `notify()` tries every channel again, also those that sent, and a webhook
   starts again at its first attempt. To retry one channel, send a notification whose
   `channels()` names only that one.
@@ -336,7 +340,15 @@ $notifier = new Notifier([
   ([ADR-002](docs/adr/ADR-002-the-notifier.md)).
 - `WebhookChannel` makes the first attempt; later attempts go through the
   webhook dispatcher, with the message's id kept, so the receiver can drop
-  a copy ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)).
+  a copy ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)). An endpoint can
+  have a webhook whose answer was lost, and that failure is retryable: give
+  `toWebhook()` an id that stays the same. The dispatcher does not ask
+  `Preferences` again.
+- A result is for your code, not for a log. It holds the recipient's id; the receipt of
+  an email holds the addresses, and a refused email keeps the server's answer, which
+  often repeats the address. For a log, take the type, the channel, the status, the skip
+  reason and the failure's message: the messages of the two packages hold no address
+  ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)).
 
 ## Architecture
 
@@ -362,10 +374,10 @@ application ── Notifier::notify(recipient, notification, strategy)
 kariricode/exception ^3.0   family bases · NT 4200–4299
 ```
 
-The package builds on kariricode/email and kariricode/webhook and on
-nothing else of KaririCode. A queue that runs notifications in the
-background, a template engine that renders their content, and a store of
-preferences sit around it.
+The package builds on kariricode/email, kariricode/webhook and
+kariricode/exception. A queue that runs notifications in the background, a
+template engine that renders their content, and a store of preferences sit
+around it.
 
 ## Errors
 
@@ -488,7 +500,7 @@ and they run the configs committed at the root; nothing is in
 composer install    # the runtime dependencies, from composer.lock
 kcode init          # the toolchain pinned in devkit.php, into .kcode/
 composer check      # every gate CI runs, in order
-composer security   # validate, audit of both locks, secret scan
+composer security   # validate, audit of both locks, secret scan, fail-closed tests
 composer sbom       # CycloneDX 1.5 to sbom.cdx.json
 ```
 
@@ -502,7 +514,7 @@ composer sbom       # CycloneDX 1.5 to sbom.cdx.json
 | `test`, `test-unit`, `test-conformance` | `kcode test` | every suite, or one |
 | `mutation` | `kcode run infection` | MSI and covered MSI of at least 80% |
 | `check` | the scripts above, in CI order | every gate |
-| `security` | `composer audit` of both locks, `kcode secret:scan` | advisories and secrets |
+| `security` | `composer audit` of both locks, `kcode secret:scan`, `kcode test --group=fail-closed` | advisories, secrets, and that faults end in a refusal |
 | `sbom` | `kcode sbom` | a CycloneDX 1.5 SBOM |
 | `assure` | `kcode assure` | the gates of `check` and the dependency audit, as one decision |
 

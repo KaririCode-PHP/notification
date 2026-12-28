@@ -56,10 +56,10 @@ channels decide how it travels. It defends these things:
 | A notification goes to a channel the recipient refused | the preferences are asked before each channel, and a refusal skips it (ADR-002) |
 | A notification names a channel by mistake and is sent half-way | the type and the whole list are checked before any channel is tried (NT_4202, NT_4203, NT_4222) |
 | A failure on one channel stops the others, or hides that one channel sent | each channel ends with its own result; failures are results, not exceptions (ADR-003) |
-| A notification arrives twice | a message the server took without confirming is a final failure, never retryable, so no retry repeats it (ADR-003). Not covered: `Strategy::FirstSuccess` goes on to the next channel after that failure too, and the recipient can get the notification on both |
+| A notification arrives twice | an email that the server took without confirming it is a final failure, never retryable, so no retry repeats it; a webhook whose answer was lost is retryable, and its receiver drops the copy by the id, which `toWebhook()` has to keep the same (ADR-003). Not covered: `Strategy::FirstSuccess` goes on to the next channel after both failures, and `retryable()` still lists a channel that failed before another one sent |
 | A webhook URL of a customer reaches the sender's network; a webhook is forged | the webhook channel sends through kariricode/webhook: public addresses only, TLS verified, no redirects, every attempt signed |
 | Email headers are injected, or TLS is not checked | the email channel sends through kariricode/email: header values on one line, certificates and host names verified |
-| A recipient's id ends up in a log through an exception | messages name the rule and the channel, never the id or a route (Specification E-047) |
+| A recipient's id or address ends up in a log through an exception | messages name the rule and the channel, never the id or a route (Specification E-047). Not covered: a result that the application logs as a whole, which holds the id and, for email, the addresses |
 
 Out of scope, by design:
 
@@ -83,7 +83,7 @@ and V12.
 |---|---|---|---|---|
 | V1.3.6 outbound requests built from untrusted data are validated against an allowlist, against SSRF | 2 | sends webhooks only through a kariricode/webhook dispatcher, whose sender refuses internal addresses | keep the list of endpoints customers registered | `WebhookChannelTest::aFinalOutcomeIsNotRetryable` |
 | V1.3.11 user input is sanitized before it reaches mail systems, against SMTP and IMAP injection | 2 | sends email only as kariricode/email messages, which refuse line breaks in headers | build the content through `Email` | `EmailChannelTest::anEmailThatBreaksARuleIsAFinalFailure` |
-| V12.3.1 outbound connections use TLS with no fallback to plain text | 2 | relies on the transports of the two packages, which never fall back | choose an SMTP setting with TLS | `EmailChannelTest`, `WebhookChannelTest` |
+| V12.3.1 outbound connections use TLS with no fallback to plain text | 2 | sends only through the transport and the dispatcher of the two packages, which never fall back | choose an SMTP setting with TLS | `EmailChannelTest` and `WebhookChannelTest` for the way through the two packages; TLS itself is tested there: row V12.3.1 in the SECURITY.md of [email](https://github.com/KaririCode-PHP/email/blob/main/SECURITY.md) and of [webhook](https://github.com/KaririCode-PHP/webhook/blob/main/SECURITY.md) |
 
 ## Supply chain
 

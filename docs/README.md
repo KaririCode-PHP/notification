@@ -50,7 +50,7 @@ Where each decision about `kariricode/notification` 3.x is written down, and how
 | P2 Reactive Flow | level 2 | not in this package: `notify()` sends now; a queue around it makes sending asynchronous |
 | P3 Adaptive Context | level 2 | not in this package |
 | P4 Protocol Agnosticism | met | a notification knows no transport; email and webhooks live behind `Channel`, and another channel implements the same interface |
-| P5 Continuous Observability | not applicable | recommended at level 1; the package exports no telemetry, but every result carries its channel's status, receipt and coded failure for the application to record |
+| P5 Continuous Observability | not applicable | recommended at level 1; the package exports no telemetry, but every result carries its channel's status and coded failure for the application to record; the receipt of an email holds addresses and is not for a log |
 
 ## Layout
 

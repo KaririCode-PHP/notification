@@ -11,8 +11,8 @@ namespace KaririCode\Notification;
  *                   get by email and their system by webhook
  *     FirstSuccess  the channels in order, stopping at the first that
  *                   sends, as for a code that needs one way to arrive; a
- *                   mail server that took the message without confirming
- *                   it counts as a failure, so a copy can go by the next
+ *                   server that took the message without confirming it
+ *                   counts as a failure, so a copy can go by the next
  *
  * Preconditions: none.
  *
