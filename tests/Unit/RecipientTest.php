@@ -10,6 +10,7 @@ use KaririCode\Notification\Exception\InvalidRecipientIdException;
 use KaririCode\Notification\Recipient;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -51,6 +52,7 @@ final class RecipientTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('invalidIds')]
     public function anIdBreakingTheRuleIsRefused(string $id): void
     {

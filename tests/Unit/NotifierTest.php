@@ -6,6 +6,7 @@ namespace KaririCode\Notification\Tests\Unit;
 
 use KaririCode\Email\Address;
 use KaririCode\Email\Core\Transport\InMemoryTransport;
+use KaririCode\Email\Exception\DeliveryUncertainException;
 use KaririCode\Notification\AllowAll;
 use KaririCode\Notification\Core\Channel\EmailChannel;
 use KaririCode\Notification\Core\Channel\InMemoryChannel;
@@ -23,13 +24,16 @@ use KaririCode\Notification\Exception\UnknownChannelException;
 use KaririCode\Notification\Notifier;
 use KaririCode\Notification\Recipient;
 use KaririCode\Notification\Strategy;
+use KaririCode\Notification\Tests\Support\FailingTransport;
 use KaririCode\Notification\Tests\Support\InvoicePaid;
 use KaririCode\Notification\Tests\Support\PlainNotice;
 use KaririCode\Notification\Tests\Support\Refusing;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 #[CoversClass(Notifier::class)]
 #[CoversClass(AllowAll::class)]
@@ -83,6 +87,19 @@ final class NotifierTest extends TestCase
         self::assertSame([], $push->sent);
     }
 
+    /** The server may have the email, but nobody knows: the next channel is tried, and a copy can arrive there. */
+    #[Test]
+    public function firstSuccessGoesOnAfterAnUnconfirmedEmail(): void
+    {
+        $unconfirmed = DeliveryUncertainException::afterData(new RuntimeException('connection reset'));
+        $ana = Recipient::of('u')->withRoute('email', new Address('ana@example.net'));
+        $notifier = new Notifier([new EmailChannel(new FailingTransport($unconfirmed)), new InMemoryChannel('sms')]);
+
+        $result = $notifier->notify($ana, new InvoicePaid(channels: ['email', 'sms']), Strategy::FirstSuccess);
+
+        self::assertEquals([ChannelResult::failed('email', $unconfirmed, false), ChannelResult::sent('sms')], $result->channels);
+    }
+
     #[Test]
     public function allTriesEveryChannelEvenAfterOneSends(): void
     {
@@ -95,6 +112,7 @@ final class NotifierTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function preferencesAreAskedBeforeEachChannel(): void
     {
         $sms = new InMemoryChannel('sms');
@@ -109,6 +127,7 @@ final class NotifierTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function anOptedOutChannelDoesNotCountAsSentForFirstSuccess(): void
     {
         $result = new Notifier([new InMemoryChannel('sms'), new InMemoryChannel('push')], new Refusing('sms'))
@@ -173,6 +192,7 @@ final class NotifierTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aChannelTheNotifierLacksIsAMistakeOfTheSetup(): void
     {
         $sms = new InMemoryChannel('sms');
@@ -197,12 +217,20 @@ final class NotifierTest extends TestCase
 
     /** @param list<string> $channels */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('invalidLists')]
     public function theListOfChannelsMustBeDistinctNames(array $channels, InvalidChannelListException $failure): void
     {
-        $this->expectExceptionObject($failure);
+        $sms = new InMemoryChannel('sms');
 
-        new Notifier([new InMemoryChannel('sms')])->notify(Recipient::of('u'), new PlainNotice($channels));
+        try {
+            new Notifier([$sms])->notify(Recipient::of('u'), new PlainNotice($channels));
+            self::fail('a malformed list was accepted');
+        } catch (InvalidChannelListException $e) {
+            self::assertEquals($failure, $e);
+        }
+
+        self::assertSame([], $sms->sent, 'the list is checked before any channel is tried');
     }
 
     /** @return iterable<string, array{string}> */
@@ -215,12 +243,20 @@ final class NotifierTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('invalidTypes')]
     public function theTypeMustBeDotSeparatedSegments(string $type): void
     {
-        $this->expectExceptionObject(InvalidNotificationTypeException::malformed($type));
+        $sms = new InMemoryChannel('sms');
 
-        new Notifier([new InMemoryChannel('sms')])->notify(Recipient::of('u'), new PlainNotice(['sms'], $type));
+        try {
+            new Notifier([$sms])->notify(Recipient::of('u'), new PlainNotice(['sms'], $type));
+            self::fail('a malformed type was accepted');
+        } catch (InvalidNotificationTypeException $e) {
+            self::assertEquals(InvalidNotificationTypeException::malformed($type), $e);
+        }
+
+        self::assertSame([], $sms->sent, 'the type is checked before any channel is tried');
     }
 
     #[Test]

@@ -38,7 +38,7 @@ channels decide how it travels. It defends these things:
 | A notification goes to a channel the recipient refused | the preferences are asked before each channel, and a refusal skips it (ADR-002) |
 | A notification names a channel by mistake and is sent half-way | the type and the whole list are checked before any channel is tried (NT_4202, NT_4203, NT_4222) |
 | A failure on one channel stops the others, or hides that one channel sent | each channel ends with its own result; failures are results, not exceptions (ADR-003) |
-| A retry sends an email twice | a message the server took without confirming is a final failure, never retryable (ADR-003); `Strategy::FirstSuccess` still goes on to the next channel, so a copy can arrive there |
+| A notification arrives twice | a message the server took without confirming is a final failure, never retryable, so no retry repeats it (ADR-003). Not covered: `Strategy::FirstSuccess` goes on to the next channel after that failure too, and the recipient can get the notification on both |
 | A webhook URL of a customer reaches the sender's network; a webhook is forged | the webhook channel sends through kariricode/webhook: public addresses only, TLS verified, no redirects, every attempt signed |
 | Email headers are injected, or TLS is not checked | the email channel sends through kariricode/email: header values on one line, certificates and host names verified |
 | A recipient's id ends up in a log through an exception | messages name the rule and the channel, never the id or a route (Specification E-047) |
@@ -75,7 +75,8 @@ and V12.
   `ext-openssl`.
 - `composer.lock` is committed. `composer security` validates the manifest,
   audits the runtime lock and the toolchain lock (`.kcode/composer.lock`)
-  for advisories, and scans the tree for secrets.
+  for advisories, scans the tree for secrets and runs the fail-closed tests
+  (`kcode test --group=fail-closed`).
 - `composer sbom` writes a CycloneDX document; CI keeps it as a build
   artifact.
 - CI installs kcode with a verified checksum, pins every action by its full
