@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
 Notifications to one recipient by email, webhook or your own channel, with preferences, fallback and a result for each.
 
@@ -94,7 +94,7 @@ and [template](https://github.com/KaririCode-PHP/template), to render the conten
 ## Requirements
 
 PHP ^8.4, `kariricode/email` ^3.0 and `kariricode/webhook` ^3.0 (the two
-channels), and `kariricode/exception` ^2.1.4 (the family bases and the NT
+channels), and `kariricode/exception` ^3.0 (the family bases and the NT
 block of codes, which 2.1.4 registers).
 
 ## Installation
@@ -359,7 +359,7 @@ application ── Notifier::notify(recipient, notification, strategy)
                   ├─ WebhookChannel ─▶ ToWebhook ─▶ kariricode/webhook Dispatcher ─▶ HTTPS endpoint
                   └─ Channel of the application (SMS, push, …)
                ◀─ NotificationResult: one ChannelResult per channel
-kariricode/exception ^2.1.4   family bases · NT 4200–4299
+kariricode/exception ^3.0   family bases · NT 4200–4299
 ```
 
 The package builds on kariricode/email and kariricode/webhook and on
@@ -453,11 +453,11 @@ one class each. The codes keep their values.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
+This revision declares KaririCode Specification 4.11.0, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.8.1 |
+| KaririCode Specification | 4.11.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 | Error codes | NT 4200–4299 |
@@ -470,7 +470,7 @@ The ASVS 5.0 requirements the package touches, with the tests behind them:
 The 27 public types are all tagged `@api` and covered: within 3.x, a
 release does not remove or rename a type, a public method, a public
 property, a constant or an enum case, and does not change a signature in a
-way that breaks a caller (KaririCode Specification 4.8 §32.3). The promise
+way that breaks a caller (KaririCode Specification 4.11.0 §32.3). The promise
 also covers the codes of `NotificationCode`, the values of the enums, and
 the result each channel gives for each outcome of its package. Message
 texts are not part of it
@@ -516,8 +516,9 @@ documentation, its links and their anchors.
 
 ## Documentation
 
-- [SPEC-001: kariricode/notification 3.0.0](docs/spec/SPEC-001-notification.md)
+- [SPEC-001: kariricode/notification 3.1.0](docs/spec/SPEC-001-notification.md)
 - [Architecture decision records](docs/adr) (6)
+- [QD-V4110-COMPLIANCE: kariricode/notification 3.1.0](docs/quality/QD-V4110-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/notification](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/notification](docs/quality/QD-V460-COMPLIANCE.md)
 - [KaririCode\Notification — Documentation](docs/README.md)
