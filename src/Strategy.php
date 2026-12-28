@@ -10,7 +10,9 @@ namespace KaririCode\Notification;
  *     All           every channel, as for an invoice the customer should
  *                   get by email and their system by webhook
  *     FirstSuccess  the channels in order, stopping at the first that
- *                   sends, as for a code that must arrive once, by one way
+ *                   sends, as for a code that needs one way to arrive; a
+ *                   mail server that took the message without confirming
+ *                   it counts as a failure, so a copy can go by the next
  *
  * Preconditions: none.
  *

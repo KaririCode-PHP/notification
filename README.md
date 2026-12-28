@@ -8,7 +8,7 @@
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
 [![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
-Notifications sent to a recipient over the channels it can be reached on: email and webhooks, with preferences, fallback and an outcome per channel.
+Notifications to one recipient by email, webhook or your own channel, with preferences, fallback and a result for each.
 
 An invoice is paid: the customer expects an email, their ERP expects a webhook, and
 some customers asked for no email at all. This library sends one notification to one
@@ -209,7 +209,8 @@ name is missing or of another type.
 
 `Strategy::All`, the default, tries every channel. `Strategy::FirstSuccess`
 tries them in order and skips the rest as `NotNeeded` once one sends: for a
-code that must arrive once, by one way. `Preferences` decide, before each
+code that needs one way to arrive, though a second copy is possible
+([Limits](#limits)). `Preferences` decide, before each
 channel, whether the recipient accepts this notification there; a refusal
 skips the channel as `OptedOut`. Here push is refused, so SMS carries the
 code and email is not needed:

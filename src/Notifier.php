@@ -21,18 +21,23 @@ use KaririCode\Notification\Exception\UnknownChannelException;
  * order: each channel is asked the recipient's preferences first, then sent
  * to, and every channel ends with a result. With Strategy::All every channel
  * is tried; with Strategy::FirstSuccess the channels after the first that
- * sends are skipped as not needed. A failed delivery is a result; only a
- * mistake in the notification or the setup throws.
+ * sends are skipped as not needed. A failed delivery by email or webhook is
+ * a result; a mistake in the notification or the setup throws before any
+ * channel is tried.
  *
  * The notifier sends now and keeps no state: an application that sends in
  * the background puts notify() in a job of its queue, and tries again the
  * channels whose result is retryable.
  *
- * Preconditions: at least one channel, with distinct names.
+ * Preconditions: at least one channel, with distinct names. The content
+ * methods, the preferences and the application's own channels do not throw:
+ * their exception leaves notify() and loses the results of the channels
+ * already sent.
  *
  * Thread-safety: as its channels and preferences.
  *
- * Side effects: the channels'.
+ * Side effects: the channels', which usually send over the network, and
+ * the preferences', which may read a store.
  *
  * Example:
  *
