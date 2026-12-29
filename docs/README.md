@@ -1,6 +1,6 @@
 # KaririCode\Notification — Documentation
 
-Where each decision about `kariricode/notification` 3.0.0 is written down, and how to verify it. The package follows KaririCode Specification 4.8.1 and ARFA 1.3 level 1, and sends notifications through kariricode/email and kariricode/webhook.
+Where each decision about `kariricode/notification` 3.x is written down, and how to verify it. The package follows KaririCode Specification 4.11.0 and ARFA 1.3 level 1, and sends notifications through kariricode/email and kariricode/webhook.
 
 ## Architecture
 
@@ -37,6 +37,7 @@ Where each decision about `kariricode/notification` 3.0.0 is written down, and h
 | [ADR-005](adr/ADR-005-exceptions-and-the-nt-code-block.md) | Which family each exception belongs to, and how the NT block is laid out |
 | [ADR-006](adr/ADR-006-one-class-per-failure.md) | Why each code has its own final class, and why 4201 to 4203 are Configuration failures |
 | [SPEC-001](spec/SPEC-001-notification.md) | Normative behaviour: the types, recipients, the notifier, the channels and their results |
+| [QD-V4110-COMPLIANCE](quality/QD-V4110-COMPLIANCE.md) | Gate results of 3.1.0 against Specification 4.11.0 |
 | [QD-V480](quality/QD-V480-COMPLIANCE.md) | Specification 4.8.1 gate evidence, with its status |
 | [QD-V460](quality/QD-V460-COMPLIANCE.md) | Specification 4.6.0 gate evidence, with its status |
 | [SECURITY](../SECURITY.md) | How to report a vulnerability; the threat model and the ASVS map |
@@ -49,7 +50,7 @@ Where each decision about `kariricode/notification` 3.0.0 is written down, and h
 | P2 Reactive Flow | level 2 | not in this package: `notify()` sends now; a queue around it makes sending asynchronous |
 | P3 Adaptive Context | level 2 | not in this package |
 | P4 Protocol Agnosticism | met | a notification knows no transport; email and webhooks live behind `Channel`, and another channel implements the same interface |
-| P5 Continuous Observability | not applicable | recommended at level 1; the package exports no telemetry, but every result carries its channel's status, receipt and coded failure for the application to record |
+| P5 Continuous Observability | not applicable | recommended at level 1; the package exports no telemetry, but every result carries its channel's status and coded failure for the application to record; the receipt of an email holds addresses and is not for a log |
 
 ## Layout
 
@@ -63,7 +64,7 @@ kariricode-notification/
 │   └── Exception/        NotificationCode, NotificationException, two interfaces and seven exceptions
 ├── tests/
 │   ├── Unit/             the recipient, the notifier, the results, each channel, the exceptions
-│   ├── Conformance/      Specification 4.8.1 rules over src/, the exception shape, the test names, the code block registry
+│   ├── Conformance/      Specification 4.11.0 rules over src/, the exception shape, the test names, the code block registry
 │   └── Support/          sample notifications, a failing transport, a scripted webhook sender, preferences
 └── docs/                 ADRs, SPEC-001, the quality record
 ```

@@ -23,12 +23,31 @@ namespace KaririCode\Notification;
  *
  * Example:
  *
- *     final readonly class InvoicePaid implements Notification, ToEmail
+ * ```php
+ * use KaririCode\Notification\Core\Channel\InMemoryChannel;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Notifier;
+ * use KaririCode\Notification\Recipient;
+ *
+ * $invoicePaid = new class implements Notification {
+ *     public function type(): string
  *     {
- *         public function type(): string { return 'invoice.paid'; }
- *         public function channels(Recipient $recipient): array { return ['email', 'webhook']; }
- *         public function toEmail(Recipient $recipient, Address $to): Email { ... }
+ *         return 'invoice.paid';
  *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['email', 'webhook'];
+ *     }
+ * };
+ *
+ * $email = new InMemoryChannel('email');
+ * $webhook = new InMemoryChannel('webhook');
+ * $result = new Notifier([$webhook, $email])->notify(Recipient::of('user:42'), $invoicePaid);
+ *
+ * // the notification's order, not the notifier's
+ * assert($result->channels[0]->channel === 'email' && $result->channels[1]->channel === 'webhook');
+ * ```
  *
  * References: ADR-001; ADR-002.
  *

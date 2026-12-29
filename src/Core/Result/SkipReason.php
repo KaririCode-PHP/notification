@@ -21,7 +21,31 @@ namespace KaririCode\Notification\Core\Result;
  *
  * Example:
  *
- *     $result->channels[1]->skipReason;   // SkipReason::NoRoute, when the recipient has no webhook endpoint
+ * ```php
+ * use KaririCode\Notification\Core\Channel\WebhookChannel;
+ * use KaririCode\Notification\Core\Result\SkipReason;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Recipient;
+ * use KaririCode\Webhook\Core\Delivery\Dispatcher;
+ *
+ * $invoicePaid = new class implements Notification {
+ *     public function type(): string
+ *     {
+ *         return 'invoice.paid';
+ *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['webhook'];
+ *     }
+ * };
+ *
+ * $channel = new WebhookChannel(new Dispatcher());
+ * $result = $channel->send($invoicePaid, Recipient::of('user:42'));
+ *
+ * // the notification has no ToWebhook content, so nothing goes over the network
+ * assert($result->skipReason === SkipReason::NotSupported);
+ * ```
  *
  * References: ADR-002; ADR-003.
  *

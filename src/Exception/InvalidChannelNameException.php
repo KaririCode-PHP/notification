@@ -32,7 +32,19 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new EmailChannel($transport, 'E-mail');   // InvalidChannelNameException NT_4201
+ * ```php
+ * use KaririCode\Notification\Core\Channel\InMemoryChannel;
+ * use KaririCode\Notification\Exception\InvalidChannelNameException;
+ *
+ * try {
+ *     new InMemoryChannel('E-mail');
+ * } catch (InvalidChannelNameException $e) {
+ *     $refused = $e;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused->channel === 'E-mail');
+ * ```
  *
  * References: ADR-001; ADR-002; KaririCode Specification 4.8.1 §8.4;
  * ADR-005, ADR-006.

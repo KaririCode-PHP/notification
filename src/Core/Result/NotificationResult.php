@@ -17,11 +17,18 @@ namespace KaririCode\Notification\Core\Result;
  *
  * Example:
  *
- *     $result = $notifier->notify($recipient, $notification);
- *     $result->delivered();   // true when a channel sent
- *     foreach ($result->retryable() as $failed) {
- *         $queue->later($failed->channel, $failed->retryAt);
- *     }
+ * ```php
+ * use KaririCode\Notification\Core\Result\ChannelResult;
+ * use KaririCode\Notification\Core\Result\NotificationResult;
+ *
+ * $result = new NotificationResult('invoice.paid', 'user:42', [
+ *     ChannelResult::sent('email'),
+ *     ChannelResult::failed('webhook', new RuntimeException('Timeout'), retryable: true),
+ * ]);
+ *
+ * assert($result->delivered());
+ * assert($result->retryable()[0]->channel === 'webhook');
+ * ```
  *
  * References: ADR-003.
  *
@@ -61,7 +68,8 @@ final readonly class NotificationResult
     }
 
     /**
-     * The channels that failed in a way another attempt can help.
+     * The channels that failed in a way another attempt can help, also when another channel sent: after
+     * Strategy::FirstSuccess, ask delivered() before trying them again.
      *
      * @return list<ChannelResult>
      */

@@ -21,24 +21,64 @@ use KaririCode\Notification\Exception\UnknownChannelException;
  * order: each channel is asked the recipient's preferences first, then sent
  * to, and every channel ends with a result. With Strategy::All every channel
  * is tried; with Strategy::FirstSuccess the channels after the first that
- * sends are skipped as not needed. A failed delivery is a result; only a
- * mistake in the notification or the setup throws.
+ * sends are skipped as not needed. A failed delivery by email or webhook is
+ * a result; a mistake in the notification or the setup throws before any
+ * channel is tried.
  *
  * The notifier sends now and keeps no state: an application that sends in
  * the background puts notify() in a job of its queue, and tries again the
- * channels whose result is retryable.
+ * channels whose result is retryable, after Strategy::FirstSuccess only when
+ * no channel sent.
  *
- * Preconditions: at least one channel, with distinct names.
+ * Preconditions: at least one channel, with distinct names. The content
+ * methods, the preferences and the application's own channels do not throw:
+ * their exception leaves notify() and loses the results of the channels
+ * already sent.
  *
  * Thread-safety: as its channels and preferences.
  *
- * Side effects: the channels'.
+ * Side effects: the channels', which usually send over the network, and
+ * the preferences', which may read a store.
  *
  * Example:
  *
- *     $notifier = new Notifier([new EmailChannel($transport), new WebhookChannel(new Dispatcher())], $preferences);
- *     $result = $notifier->notify($ana, new InvoicePaid($invoice));
- *     $result->delivered();   // true when a channel sent
+ * ```php
+ * use KaririCode\Email\Address;
+ * use KaririCode\Email\Core\Transport\InMemoryTransport;
+ * use KaririCode\Email\Email;
+ * use KaririCode\Notification\Core\Channel\EmailChannel;
+ * use KaririCode\Notification\Core\Channel\ToEmail;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Notifier;
+ * use KaririCode\Notification\Recipient;
+ *
+ * final class InvoicePaid implements Notification, ToEmail
+ * {
+ *     public function type(): string
+ *     {
+ *         return 'invoice.paid';
+ *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['email'];
+ *     }
+ *
+ *     public function toEmail(Recipient $recipient, Address $to): Email
+ *     {
+ *         return new Email(new Address('billing@example.com'), 'Invoice 1042 is paid')
+ *             ->withTo($to)
+ *             ->withText('Thank you. Invoice 1042 is paid.');
+ *     }
+ * }
+ * $ana = Recipient::of('user:42')->withRoute('email', new Address('ana@example.net'));
+ *
+ * $notifier = new Notifier([new EmailChannel(new InMemoryTransport())]);
+ * $result = $notifier->notify($ana, new InvoicePaid());
+ *
+ * assert($result->delivered());
+ * assert($result->recipient === 'user:42');
+ * ```
  *
  * References: ADR-002; ADR-003.
  *

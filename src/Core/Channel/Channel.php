@@ -27,11 +27,43 @@ use KaririCode\Notification\Recipient;
  *
  * Example:
  *
- *     final readonly class SmsChannel implements Channel
+ * ```php
+ * use KaririCode\Notification\Core\Channel\Channel;
+ * use KaririCode\Notification\Core\Result\ChannelResult;
+ * use KaririCode\Notification\Core\Result\SkipReason;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Notifier;
+ * use KaririCode\Notification\Recipient;
+ *
+ * $invoicePaid = new class implements Notification {
+ *     public function type(): string
  *     {
- *         public function name(): string { return 'sms'; }
- *         public function send(Notification $notification, Recipient $recipient): ChannelResult { ... }
+ *         return 'invoice.paid';
  *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['sms'];
+ *     }
+ * };
+ *
+ * $sms = new class implements Channel {
+ *     public function name(): string
+ *     {
+ *         return 'sms';
+ *     }
+ *
+ *     public function send(Notification $notification, Recipient $recipient): ChannelResult
+ *     {
+ *         return $recipient->route('sms') === null
+ *             ? ChannelResult::skipped('sms', SkipReason::NoRoute)
+ *             : ChannelResult::sent('sms');
+ *     }
+ * };
+ * $result = new Notifier([$sms])->notify(Recipient::of('user:42'), $invoicePaid);
+ *
+ * assert($result->channels[0]->skipReason === SkipReason::NoRoute);
+ * ```
  *
  * References: ADR-002; ADR-003.
  *

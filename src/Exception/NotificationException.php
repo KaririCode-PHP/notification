@@ -23,11 +23,38 @@ use Throwable;
  *
  * Example:
  *
- *     try {
- *         $notifier->notify($recipient, $notification);
- *     } catch (NotificationException $e) {
- *         $logger->error($e->getMessage());   // "[NT_4222] The notification asks for channel \"sms\" ..."
+ * ```php
+ * use KaririCode\Notification\Core\Channel\InMemoryChannel;
+ * use KaririCode\Notification\Exception\NotificationCode;
+ * use KaririCode\Notification\Exception\NotificationException;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Notifier;
+ * use KaririCode\Notification\Recipient;
+ *
+ * $invoicePaid = new class implements Notification {
+ *     public function type(): string
+ *     {
+ *         return 'invoice.paid';
  *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['sms'];
+ *     }
+ * };
+ * $notifier = new Notifier([new InMemoryChannel('email')]);
+ * $ana = Recipient::of('user:42');
+ *
+ * try {
+ *     $notifier->notify($ana, $invoicePaid);
+ * } catch (NotificationException $e) {
+ *     $refused = $e;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused->errorCode === NotificationCode::UnknownChannel);
+ * assert(str_contains($refused->getMessage(), 'NT_4222'));
+ * ```
  *
  * References: kariricode/exception ErrorCode; ADR-005.
  *

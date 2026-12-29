@@ -32,6 +32,7 @@ use KaririCode\Webhook\Exception\InvalidMessageException;
 use KaririCode\Webhook\Secret;
 use KaririCode\Webhook\Verifier;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -70,6 +71,7 @@ final class WebhookChannelTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRecipientWithoutAnEndpointIsSkipped(): void
     {
         $channel = self::channel(new ScriptedSender(new WebhookResponse(204)));
@@ -115,6 +117,7 @@ final class WebhookChannelTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[\PHPUnit\Framework\Attributes\DataProvider('finalFailures')]
     public function aFinalOutcomeIsNotRetryable(WebhookResponse|Throwable $answer, Throwable $failure): void
     {
@@ -134,6 +137,7 @@ final class WebhookChannelTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aMessageThatBreaksARuleIsAFinalFailure(): void
     {
         $sender = new ScriptedSender(new WebhookResponse(204));

@@ -19,13 +19,37 @@ namespace KaririCode\Notification;
  *
  * Example:
  *
- *     final readonly class StoredPreferences implements Preferences
+ * ```php
+ * use KaririCode\Notification\Core\Channel\InMemoryChannel;
+ * use KaririCode\Notification\Core\Result\SkipReason;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Notifier;
+ * use KaririCode\Notification\Preferences;
+ * use KaririCode\Notification\Recipient;
+ *
+ * $invoicePaid = new class implements Notification {
+ *     public function type(): string
  *     {
- *         public function allows(Recipient $recipient, Notification $notification, string $channel): bool
- *         {
- *             return !$this->optOuts->has($recipient->id, $notification->type(), $channel);
- *         }
+ *         return 'invoice.paid';
  *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['email'];
+ *     }
+ * };
+ *
+ * $optedOut = new class implements Preferences {
+ *     public function allows(Recipient $recipient, Notification $notification, string $channel): bool
+ *     {
+ *         return $channel !== 'email';
+ *     }
+ * };
+ * $notifier = new Notifier([new InMemoryChannel('email')], $optedOut);
+ * $result = $notifier->notify(Recipient::of('user:42'), $invoicePaid);
+ *
+ * assert($result->channels[0]->skipReason === SkipReason::OptedOut);
+ * ```
  *
  * References: ADR-002.
  *

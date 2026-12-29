@@ -27,8 +27,12 @@ use Override;
  *
  * Example:
  *
- *     NotificationCode::UnknownChannel->value;   // 4222
- *     NotificationCode::prefix();                // "NT"
+ * ```php
+ * use KaririCode\Notification\Exception\NotificationCode;
+ *
+ * assert(NotificationCode::UnknownChannel->value === 4222);
+ * assert(NotificationCode::prefix() === 'NT');
+ * ```
  *
  * References: kariricode/exception CODE-BLOCKS.md (4200–4299, NT); ADR-005.
  *

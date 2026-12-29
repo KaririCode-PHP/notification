@@ -6,22 +6,24 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%201-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
-Notifications sent to a recipient over the channels it can be reached on: email and webhooks, with preferences, fallback and an outcome per channel.
+Notifications to one recipient by email, webhook or your own channel, with preferences, fallback and a result for each.
 
-An application tells people and systems that something happened: an
-invoice was paid, a password changed, a deal was won. The same event goes
-by email to a person and by webhook to a customer's system, or by the first
-of several ways that works. This package routes one notification to one
-recipient over the channels the notification has content for and the
-recipient has a route for, asks the recipient's preferences first, and
-returns what happened on each channel, so the application knows what to
-try again.
+An invoice is paid: the customer expects an email, their ERP expects a webhook, and
+some customers asked for no email at all. This library sends one notification to one
+recipient over the channels that fit, respects the recipient's choices, and says what
+happened on each channel, so your code knows what to try again.
+
+Use it for invoice and order notices, for security alerts and login codes that try
+one channel after another, or to tell a partner's system about an event. It needs no
+framework. Email needs an SMTP server and webhooks need outbound HTTPS; tests need
+neither.
 
 ## Contents
 
 - [Overview](#overview)
+- [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -45,36 +47,56 @@ try again.
 
 ## Overview
 
-- **Content per channel, by type.** A notification names its type and the
-  channels to try, and implements the interface of each channel it has
-  content for: `ToEmail` builds a `kariricode/email` message, `ToWebhook` a
-  Standard Webhooks message. A channel sends only what was written for it
-  ([ADR-001](docs/adr/ADR-001-notifications-recipients-and-routes.md)).
-- **Routes on the recipient.** A `Recipient` is an id and one route per
-  channel: an email `Address`, a webhook `Endpoint`. A channel without a
-  route for the recipient is skipped
-  ([ADR-001](docs/adr/ADR-001-notifications-recipients-and-routes.md)).
-- **One notifier, two strategies.** `Notifier` tries the channels in the
-  order the notification asks for, after the recipient's `Preferences`:
-  every channel with `Strategy::All`, or until one sends with
-  `Strategy::FirstSuccess` ([ADR-002](docs/adr/ADR-002-the-notifier.md)).
-- **A result per channel, not an exception.** Each channel ends sent,
-  skipped (and why) or failed (and whether another attempt can help, and
-  when). Only a mistake in a notification or the setup throws
-  ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)).
-- **Email and webhooks, guarded.** `EmailChannel` sends through any email
-  `Transport`, with TLS verified by `kariricode/email`; `WebhookChannel`
-  signs and sends through a webhook `Dispatcher`, with the address guard of
-  `kariricode/webhook` ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)).
-- **One code per mistake.** Every exception carries a code of the NT block,
-  4200–4299, on a family base of kariricode/exception
-  ([ADR-005](docs/adr/ADR-005-exceptions-and-the-nt-code-block.md)).
+You write a notification as a class: its type, the channels to try, and the content
+for each channel. A recipient is an id with one route for each channel, such as an
+email address or a webhook endpoint. The notifier puts the two together. It sends now,
+in the order the notification asks for, and returns one result for each channel.
+
+| You want to | Use | See |
+|---|---|---|
+| send the same event by email and to a customer's system | one notification with content for both | [Usage](#usage) |
+| send a login code by the first channel that works | the first-success strategy | [Strategies and preferences](#strategies-and-preferences) |
+| respect "no marketing by email" | the preferences, asked before each channel | [Strategies and preferences](#strategies-and-preferences) |
+| add SMS, push or chat | a channel of your own | [Channels](#channels) |
+| send invoices to finance and alerts to operations | two email channels with different names | [Channels](#channels) |
+| try again later only what can still work | the retryable failures, with a time when it is known | [Results](#results) |
+| check in a test who was told what | the in-memory channel | [Strategies and preferences](#strategies-and-preferences) |
+
+**Boundaries.** The application stores the preferences, the addresses and the history,
+writes the content, and decides when to send and when to retry. The neighbouring
+packages are [email](https://github.com/KaririCode-PHP/email) and
+[webhook](https://github.com/KaririCode-PHP/webhook), which do the sending and come with
+this one; [queue](https://github.com/KaririCode-PHP/queue), to send in the background;
+and [template](https://github.com/KaririCode-PHP/template), to render the content.
+
+## Features
+
+- **Channels.** Email through any transport of `kariricode/email`; signed webhooks
+  through `kariricode/webhook`; an in-memory channel for tests; and an interface for
+  SMS, push or anything else. [Channels](#channels)
+- **Content for each channel.** An email body never leaves as a webhook: a channel
+  sends only what the notification wrote for it, and is skipped when there is nothing.
+  [Notifications and recipients](#notifications-and-recipients)
+- **Routes.** Each recipient carries its own address for each channel; a channel
+  without a route is skipped.
+  [Notifications and recipients](#notifications-and-recipients)
+- **Strategies.** Every channel, the default, or one after another until one sends.
+  [Strategies and preferences](#strategies-and-preferences)
+- **Preferences.** One question before each channel, which your code answers by
+  recipient, notification and channel. Without it, everything is allowed.
+  [Strategies and preferences](#strategies-and-preferences)
+- **Results.** Sent, with the receipt; skipped, with the reason; or failed, with
+  whether another attempt can help and, for webhooks, when. A failed delivery on the
+  email and webhook channels is a result and not an exception. [Results](#results)
+- **Checks before sending.** An unknown channel, a repeated name or a malformed type
+  throws a coded exception before any channel is tried. [Errors](#errors)
 
 ## Requirements
 
 PHP ^8.4, `kariricode/email` ^3.0 and `kariricode/webhook` ^3.0 (the two
-channels), and `kariricode/exception` ^2.1.4 (the family bases and the NT
-block of codes, which 2.1.4 registers).
+channels; Composer installs 3.1.0 or later of both, the first that accept
+Exception 3), and `kariricode/exception` ^3.0 (the family bases and the
+registry of the NT block of codes).
 
 ## Installation
 
@@ -91,6 +113,12 @@ without a network; an application passes an SMTP transport and the default
 dispatcher instead.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+require 'vendor/autoload.php';
+
 use KaririCode\Email\Address;
 use KaririCode\Email\Email;
 use KaririCode\Email\Core\Transport\InMemoryTransport;
@@ -98,6 +126,7 @@ use KaririCode\Notification\Core\Channel\EmailChannel;
 use KaririCode\Notification\Core\Channel\ToEmail;
 use KaririCode\Notification\Core\Channel\ToWebhook;
 use KaririCode\Notification\Core\Channel\WebhookChannel;
+use KaririCode\Notification\Core\Result\ChannelStatus;
 use KaririCode\Notification\Notification;
 use KaririCode\Notification\Notifier;
 use KaririCode\Notification\Recipient;
@@ -149,10 +178,14 @@ $notifier = new Notifier([new EmailChannel(new InMemoryTransport()), new Webhook
 $result = $notifier->notify($acme, $invoicePaid);
 
 foreach ($result->channels as $channel) {
-    echo $channel->channel, ': ', $channel->status->value, "\n";   // email: sent, then webhook: sent
+    echo $channel->channel, ': ', $channel->status->value, "\n";
 }
-var_dump($result->delivered());   // bool(true)
+
+assert($result->delivered());
+assert(array_column($result->channels, 'status', 'channel') === ['email' => ChannelStatus::Sent, 'webhook' => ChannelStatus::Sent]);
 ```
+
+It prints `email: sent` and `webhook: sent`.
 
 ## Notifications and recipients
 
@@ -177,13 +210,16 @@ name is missing or of another type.
 
 `Strategy::All`, the default, tries every channel. `Strategy::FirstSuccess`
 tries them in order and skips the rest as `NotNeeded` once one sends: for a
-code that must arrive once, by one way. `Preferences` decide, before each
+code that needs one way to arrive, though a second copy is possible
+([Limits](#limits)). `Preferences` decide, before each
 channel, whether the recipient accepts this notification there; a refusal
 skips the channel as `OptedOut`. Here push is refused, so SMS carries the
 code and email is not needed:
 
 ```php
 use KaririCode\Notification\Core\Channel\InMemoryChannel;
+use KaririCode\Notification\Core\Result\ChannelStatus;
+use KaririCode\Notification\Core\Result\SkipReason;
 use KaririCode\Notification\Notification;
 use KaririCode\Notification\Notifier;
 use KaririCode\Notification\Preferences;
@@ -211,12 +247,11 @@ $notifier = new Notifier([new InMemoryChannel('push'), new InMemoryChannel('sms'
 
 $result = $notifier->notify(Recipient::of('user:42'), $loginCode, Strategy::FirstSuccess);
 
-foreach ($result->channels as $channel) {
-    echo $channel->channel, ': ', $channel->status->value, ' ', $channel->skipReason?->value, "\n";
-}
-// push: skipped opted_out
-// sms: sent
-// email: skipped not_needed
+[$push, $sms, $email] = $result->channels;
+
+assert($push->skipReason === SkipReason::OptedOut);
+assert($sms->status === ChannelStatus::Sent);
+assert($email->skipReason === SkipReason::NotNeeded);
 ```
 
 ## Results
@@ -234,6 +269,9 @@ one `ChannelResult` per channel asked for, in order.
 channels and `retryable()` the ones another attempt can help. The notifier
 keeps no state: an application that sends in the background runs
 `notify()` in a job of its queue, and tries the retryable channels again.
+After `Strategy::FirstSuccess`, do that only when `delivered()` is false:
+`retryable()` also lists a channel that failed before another one sent, and
+trying it again brings the notification a second time.
 
 ```php
 // illustrative — a queue job of the application
@@ -275,6 +313,18 @@ $notifier = new Notifier([
 
 ## Limits
 
+- "Sent" means that the mail server or the endpoint took the notification, not that a
+  person read it, or that the email reached the inbox.
+- `Strategy::FirstSuccess` goes on after any failure, also when a mail server took the
+  message without confirming it, or when the answer of a webhook endpoint was lost: in
+  these cases the recipient can get the notification twice.
+- A second `notify()` tries every channel again, also those that sent, and a webhook
+  starts again at its first attempt. To retry one channel, send a notification whose
+  `channels()` names only that one.
+- Only failures of `kariricode/email` and `kariricode/webhook` become results. An
+  exception from your own code (the content methods, `Preferences` or a channel of
+  yours) leaves `notify()`: the later channels are not tried, and the results of the
+  earlier ones are lost ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)).
 - Two channels ship: email and webhooks. SMS, push, chat and in-app
   channels are the application's, through `Channel`
   ([ADR-004](docs/adr/ADR-004-scope-and-the-compatibility-promise.md)).
@@ -290,7 +340,15 @@ $notifier = new Notifier([
   ([ADR-002](docs/adr/ADR-002-the-notifier.md)).
 - `WebhookChannel` makes the first attempt; later attempts go through the
   webhook dispatcher, with the message's id kept, so the receiver can drop
-  a copy ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)).
+  a copy ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)). An endpoint can
+  have a webhook whose answer was lost, and that failure is retryable: give
+  `toWebhook()` an id that stays the same. The dispatcher does not ask
+  `Preferences` again.
+- A result is for your code, not for a log. It holds the recipient's id; the receipt of
+  an email holds the addresses, and a refused email keeps the server's answer, which
+  often repeats the address. For a log, take the type, the channel, the status, the skip
+  reason and the failure's message: the messages of the two packages hold no address
+  ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)).
 
 ## Architecture
 
@@ -302,10 +360,7 @@ $notifier = new Notifier([
 | `src/Exception` | 11 | `NotificationCode`, `NotificationException`, two interfaces and seven exceptions |
 | `tests` | 20 | Unit (the channels against an in-memory transport and a scripted webhook sender), Conformance |
 
-Details: [docs/README.md](docs/README.md). Quality gates and measured
-results: [QD-V480](docs/quality/QD-V480-COMPLIANCE.md). Working on the
-package: [CONTRIBUTING.md](CONTRIBUTING.md). Security policy:
-[SECURITY.md](SECURITY.md).
+Details: [docs/README.md](docs/README.md).
 
 ## Ecosystem
 
@@ -316,13 +371,13 @@ application ── Notifier::notify(recipient, notification, strategy)
                   ├─ WebhookChannel ─▶ ToWebhook ─▶ kariricode/webhook Dispatcher ─▶ HTTPS endpoint
                   └─ Channel of the application (SMS, push, …)
                ◀─ NotificationResult: one ChannelResult per channel
-kariricode/exception ^2.1.4   family bases · NT 4200–4299
+kariricode/exception ^3.0   family bases · NT 4200–4299
 ```
 
-The package builds on kariricode/email and kariricode/webhook and on
-nothing else of KaririCode. A queue that runs notifications in the
-background, a template engine that renders their content, and a store of
-preferences sit around it.
+The package builds on kariricode/email, kariricode/webhook and
+kariricode/exception. A queue that runs notifications in the background, a
+template engine that renders their content, and a store of preferences sit
+around it.
 
 ## Errors
 
@@ -376,8 +431,8 @@ $fax = new class implements Notification {
 try {
     new Notifier([new InMemoryChannel('email')])->notify(Recipient::of('user:42'), $fax);
 } catch (NotificationException $e) {
-    var_dump($e->errorCode === NotificationCode::UnknownChannel);   // bool(true)
-    echo $e->getMessage(), "\n";   // [NT_4222] The notification asks for channel "fax", which the notifier does not have.
+    assert($e->errorCode === NotificationCode::UnknownChannel);
+    assert($e->getMessage() === '[NT_4222] The notification asks for channel "fax", which the notifier does not have.');
 }
 ```
 
@@ -410,14 +465,11 @@ one class each. The codes keep their values.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and
-ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record,
-measured on the CI run of the revision, is
-[QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
+This revision declares KaririCode Specification 4.11.0, ARFA 1.3 level 1 and ASVS 5.0 level 1 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.8.1 |
+| KaririCode Specification | 4.11.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 1 |
 | Error codes | NT 4200–4299 |
@@ -430,7 +482,7 @@ The ASVS 5.0 requirements the package touches, with the tests behind them:
 The 27 public types are all tagged `@api` and covered: within 3.x, a
 release does not remove or rename a type, a public method, a public
 property, a constant or an enum case, and does not change a signature in a
-way that breaks a caller (KaririCode Specification 4.8 §32.3). The promise
+way that breaks a caller (KaririCode Specification 4.11.0 §32.3). The promise
 also covers the codes of `NotificationCode`, the values of the enums, and
 the result each channel gives for each outcome of its package. Message
 texts are not part of it
@@ -441,13 +493,14 @@ texts are not part of it
 The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
 (`kcode`): `devkit.php` pins them, `devkit.lock` locks what they install,
 and they run the configs committed at the root; nothing is in
-`require-dev`. Install kcode 1.9.0 once, on PHP 8.4, then:
+`require-dev`. Install once, on PHP 8.4, the release that
+[ci.yml](.github/workflows/ci.yml) pins by version and SHA-256, then:
 
 ```bash
 composer install    # the runtime dependencies, from composer.lock
 kcode init          # the toolchain pinned in devkit.php, into .kcode/
 composer check      # every gate CI runs, in order
-composer security   # validate, audit of both locks, secret scan
+composer security   # validate, audit of both locks, secret scan, fail-closed tests
 composer sbom       # CycloneDX 1.5 to sbom.cdx.json
 ```
 
@@ -461,7 +514,7 @@ composer sbom       # CycloneDX 1.5 to sbom.cdx.json
 | `test`, `test-unit`, `test-conformance` | `kcode test` | every suite, or one |
 | `mutation` | `kcode run infection` | MSI and covered MSI of at least 80% |
 | `check` | the scripts above, in CI order | every gate |
-| `security` | `composer audit` of both locks, `kcode secret:scan` | advisories and secrets |
+| `security` | `composer audit` of both locks, `kcode secret:scan`, `kcode test --group=fail-closed` | advisories, secrets, and that faults end in a refusal |
 | `sbom` | `kcode sbom` | a CycloneDX 1.5 SBOM |
 | `assure` | `kcode assure` | the gates of `check` and the dependency audit, as one decision |
 
@@ -475,8 +528,9 @@ documentation, its links and their anchors.
 
 ## Documentation
 
-- [SPEC-001: kariricode/notification 3.0.0](docs/spec/SPEC-001-notification.md)
+- [SPEC-001: kariricode/notification 3.1.0](docs/spec/SPEC-001-notification.md)
 - [Architecture decision records](docs/adr) (6)
+- [QD-V4110-COMPLIANCE: kariricode/notification 3.1.0](docs/quality/QD-V4110-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/notification](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/notification](docs/quality/QD-V460-COMPLIANCE.md)
 - [KaririCode\Notification — Documentation](docs/README.md)

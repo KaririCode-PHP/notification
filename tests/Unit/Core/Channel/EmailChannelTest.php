@@ -28,6 +28,7 @@ use KaririCode\Notification\Tests\Support\InvoicePaid;
 use KaririCode\Notification\Tests\Support\PlainNotice;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -61,6 +62,7 @@ final class EmailChannelTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aRecipientWithoutAnAddressIsSkipped(): void
     {
         $channel = new EmailChannel(new InMemoryTransport());
@@ -82,29 +84,43 @@ final class EmailChannelTest extends TestCase
         self::assertSame(['billing@acme.example'], array_map(static fn(Address $address): string => $address->address, $result->receipt->recipients));
     }
 
-    /** @return iterable<string, array{MailException, bool}> */
-    public static function failures(): iterable
+    /** @return iterable<string, array{MailException}> */
+    public static function passingFailures(): iterable
     {
-        $reply = new SmtpReply(451, ['4.3.0 try again later']);
-
-        yield 'deferred by the server' => [DeliveryDeferredException::byReply('RCPT', $reply), true];
-        yield 'no connection' => [ConnectFailedException::withError(111), true];
-        yield 'a timeout' => [SmtpTimeoutException::after(30.0), true];
-        yield 'rejected by the server' => [DeliveryRejectedException::byReply('RCPT', new SmtpReply(550, ['5.1.1 no such user'])), false];
-        yield 'credentials refused' => [AuthenticationFailedException::rejected(new SmtpReply(535, ['5.7.8 bad credentials'])), false];
-        yield 'taken but not confirmed' => [DeliveryUncertainException::afterData(new RuntimeException('connection reset')), false];
+        yield 'deferred by the server' => [DeliveryDeferredException::byReply('RCPT', new SmtpReply(451, ['4.3.0 try again later']))];
+        yield 'no connection' => [ConnectFailedException::withError(111)];
+        yield 'a timeout' => [SmtpTimeoutException::after(30.0)];
     }
 
     #[Test]
-    #[DataProvider('failures')]
-    public function aFailureIsRetryableWhenAnotherAttemptCanHelp(MailException $failure, bool $retryable): void
+    #[DataProvider('passingFailures')]
+    public function aFailureIsRetryableWhenAnotherAttemptCanHelp(MailException $failure): void
     {
         $ana = Recipient::of('u')->withRoute('email', new Address('ana@example.net'));
 
-        self::assertEquals(ChannelResult::failed('email', $failure, $retryable), new EmailChannel(new FailingTransport($failure))->send(new InvoicePaid(), $ana));
+        self::assertEquals(ChannelResult::failed('email', $failure, true), new EmailChannel(new FailingTransport($failure))->send(new InvoicePaid(), $ana));
+    }
+
+    /** @return iterable<string, array{MailException}> */
+    public static function finalFailures(): iterable
+    {
+        yield 'rejected by the server' => [DeliveryRejectedException::byReply('RCPT', new SmtpReply(550, ['5.1.1 no such user']))];
+        yield 'credentials refused' => [AuthenticationFailedException::rejected(new SmtpReply(535, ['5.7.8 bad credentials']))];
+        yield 'taken but not confirmed' => [DeliveryUncertainException::afterData(new RuntimeException('connection reset'))];
     }
 
     #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('finalFailures')]
+    public function aRefusedOrUnconfirmedEmailIsNeverRetryable(MailException $failure): void
+    {
+        $ana = Recipient::of('u')->withRoute('email', new Address('ana@example.net'));
+
+        self::assertEquals(ChannelResult::failed('email', $failure, false), new EmailChannel(new FailingTransport($failure))->send(new InvoicePaid(), $ana));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function anEmailThatBreaksARuleIsAFinalFailure(): void
     {
         $ana = Recipient::of('u')->withRoute('email', new Address('ana@example.net'));

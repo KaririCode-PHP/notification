@@ -31,7 +31,36 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     $notifier->notify($ana, $notification);   // a type() of 'invoice paid': InvalidNotificationTypeException NT_4202
+ * ```php
+ * use KaririCode\Notification\Core\Channel\InMemoryChannel;
+ * use KaririCode\Notification\Exception\InvalidNotificationTypeException;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Notifier;
+ * use KaririCode\Notification\Recipient;
+ *
+ * $invoicePaid = new class implements Notification {
+ *     public function type(): string
+ *     {
+ *         return 'invoice paid';
+ *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['email'];
+ *     }
+ * };
+ * $notifier = new Notifier([new InMemoryChannel('email')]);
+ * $ana = Recipient::of('user:42');
+ *
+ * try {
+ *     $notifier->notify($ana, $invoicePaid);
+ * } catch (InvalidNotificationTypeException $e) {
+ *     $refused = $e;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused->type === 'invoice paid');
+ * ```
  *
  * References: ADR-001; KaririCode Specification 4.8.1 §8.4; ADR-005,
  * ADR-006.

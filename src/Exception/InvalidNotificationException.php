@@ -29,7 +29,37 @@ namespace KaririCode\Notification\Exception;
  *
  * Example:
  *
- *     try { $notifier->notify($recipient, $notification); } catch (InvalidNotificationException $e) { $log->error($e->getMessage()); }
+ * ```php
+ * use KaririCode\Notification\Core\Channel\InMemoryChannel;
+ * use KaririCode\Notification\Exception\InvalidNotificationException;
+ * use KaririCode\Notification\Exception\NotificationCode;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Notifier;
+ * use KaririCode\Notification\Recipient;
+ *
+ * $invoicePaid = new class implements Notification {
+ *     public function type(): string
+ *     {
+ *         return 'invoice paid';
+ *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['email'];
+ *     }
+ * };
+ * $notifier = new Notifier([new InMemoryChannel('email')]);
+ * $ana = Recipient::of('user:42');
+ *
+ * try {
+ *     $notifier->notify($ana, $invoicePaid);
+ * } catch (InvalidNotificationException $e) {
+ *     $refused = $e;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused->errorCode === NotificationCode::InvalidType);
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-005, ADR-006.
  *

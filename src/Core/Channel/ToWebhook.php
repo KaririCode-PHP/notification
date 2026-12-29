@@ -23,10 +23,37 @@ use KaririCode\Webhook\WebhookMessage;
  *
  * Example:
  *
+ * ```php
+ * use KaririCode\Notification\Core\Channel\ToWebhook;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Recipient;
+ * use KaririCode\Webhook\WebhookMessage;
+ *
+ * final class InvoicePaid implements Notification, ToWebhook
+ * {
+ *     public function type(): string
+ *     {
+ *         return 'invoice.paid';
+ *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['webhook'];
+ *     }
+ *
  *     public function toWebhook(Recipient $recipient): WebhookMessage
  *     {
- *         return WebhookMessage::create('invoice.paid', ['invoice' => $this->number], $this->paidAt, 'evt_' . $this->eventId);
+ *         $paidAt = new DateTimeImmutable('2026-03-01T12:00:00Z');
+ *
+ *         return WebhookMessage::create('invoice.paid', ['invoice' => 1042], $paidAt, 'evt_1042');
  *     }
+ * }
+ *
+ * $message = new InvoicePaid()->toWebhook(Recipient::of('account:7'));
+ *
+ * assert($message->id === 'evt_1042');
+ * assert($message->data === ['invoice' => 1042]);
+ * ```
  *
  * References: kariricode/webhook; ADR-001.
  *

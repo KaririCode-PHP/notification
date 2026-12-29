@@ -166,28 +166,37 @@ final class SpecConformanceTest extends TestCase
 
         foreach (self::types() as $type) {
             foreach (self::ownMethods($type) as $method) {
-                $name = $type->getShortName() . '::' . $method->getName();
-                $short = $method->getName();
-
-                if (preg_match('/^get(?:[A-Z_]|$)/', $short) === 1 && $method->getNumberOfParameters() === 0) {
-                    $found[] = $name . ': zero-argument getter (§18)';
-                }
-
-                if (preg_match('/^set[A-Z]/', $short) === 1) {
-                    $found[] = $name . ': setter (§18)';
-                }
-
-                if (in_array(strtolower($short), ['toarray', 'fromarray', 'jsonserialize'], true)) {
-                    $found[] = $name . ': serializes itself (§18)';
-                }
-
-                if (str_starts_with($short, '__') && $short !== '__construct') {
-                    $found[] = $name . ': magic method (§29.2)';
-                }
+                array_push($found, ...self::methodNameViolations($type->getShortName(), $method));
             }
         }
 
         self::assertSame([], $found);
+    }
+
+    /** @return list<string> */
+    private static function methodNameViolations(string $typeName, ReflectionMethod $method): array
+    {
+        $found = [];
+        $name = $typeName . '::' . $method->getName();
+        $short = $method->getName();
+
+        if (preg_match('/^get(?:[A-Z_]|$)/', $short) === 1 && $method->getNumberOfParameters() === 0) {
+            $found[] = $name . ': zero-argument getter (§18)';
+        }
+
+        if (preg_match('/^set[A-Z]/', $short) === 1) {
+            $found[] = $name . ': setter (§18)';
+        }
+
+        if (in_array(strtolower($short), ['toarray', 'fromarray', 'jsonserialize'], true)) {
+            $found[] = $name . ': serializes itself (§18)';
+        }
+
+        if (str_starts_with($short, '__') && $short !== '__construct') {
+            $found[] = $name . ': magic method (§29.2)';
+        }
+
+        return $found;
     }
 
     #[Test]
@@ -265,7 +274,8 @@ final class SpecConformanceTest extends TestCase
         $found = [];
 
         foreach (self::files() as $relative => $file) {
-            preg_match_all('/\bnew\s+\\\\?(\w+(?:Exception|Error))\s*\(/', (string) file_get_contents($file), $creations);
+            // Without comments: the examples of the docblocks create PHP's own exceptions
+            preg_match_all('/\bnew\s+\\\\?(\w+(?:Exception|Error))\s*\(/', php_strip_whitespace($file), $creations);
 
             foreach ($creations[1] as $class) {
                 $found[] = $relative . ': ' . $class;
@@ -374,14 +384,14 @@ final class SpecConformanceTest extends TestCase
         $composer = json_decode((string) file_get_contents(self::ROOT . '/composer.json'), true, 512, JSON_THROW_ON_ERROR);
 
         self::assertSame(
-            ['php' => '^8.4', 'kariricode/email' => '^3.0', 'kariricode/exception' => '^2.1.4', 'kariricode/webhook' => '^3.0'],
+            ['php' => '^8.4', 'kariricode/email' => '^3.0', 'kariricode/exception' => '^3.0', 'kariricode/webhook' => '^3.0'],
             $composer['require'],
             'Spec §31: the channels of kariricode/email and kariricode/webhook (ADR-003), the families and the NT block of kariricode/exception 2.1.4 (ADR-005)',
         );
         self::assertArrayNotHasKey('require-dev', $composer, 'the toolchain comes from devkit.php');
         self::assertSame(['version' => '1.3', 'level' => 1], $composer['extra']['kariricode']['arfa'], '§29.3 G4');
         self::assertSame(['version' => '5.0', 'level' => 1], $composer['extra']['kariricode']['asvs'], '§29.3 G4');
-        self::assertSame('4.8.1', $composer['extra']['kariricode']['spec'], 'E-044');
+        self::assertSame('4.11.0', $composer['extra']['kariricode']['spec'], 'E-044');
     }
 
     #[Test]

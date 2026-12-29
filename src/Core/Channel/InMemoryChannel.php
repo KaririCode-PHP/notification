@@ -23,9 +23,30 @@ use Override;
  *
  * Example:
  *
- *     $email = new InMemoryChannel('email');
- *     new Notifier([$email])->notify($ana, $invoicePaid);
- *     $email->sent[0]['notification'];   // $invoicePaid
+ * ```php
+ * use KaririCode\Notification\Core\Channel\InMemoryChannel;
+ * use KaririCode\Notification\Notification;
+ * use KaririCode\Notification\Notifier;
+ * use KaririCode\Notification\Recipient;
+ *
+ * $invoicePaid = new class implements Notification {
+ *     public function type(): string
+ *     {
+ *         return 'invoice.paid';
+ *     }
+ *
+ *     public function channels(Recipient $recipient): array
+ *     {
+ *         return ['email'];
+ *     }
+ * };
+ *
+ * $email = new InMemoryChannel('email');
+ * new Notifier([$email])->notify(Recipient::of('user:42'), $invoicePaid);
+ *
+ * assert($email->sent[0]['notification'] === $invoicePaid);
+ * assert($email->sent[0]['recipient']->id === 'user:42');
+ * ```
  *
  * References: ADR-003.
  *

@@ -31,7 +31,20 @@ use KaririCode\Exception\ValidationException;
  *
  * Example:
  *
- *     Recipient::of('');   // InvalidRecipientIdException NT_4200
+ * ```php
+ * use KaririCode\Notification\Exception\InvalidRecipientIdException;
+ * use KaririCode\Notification\Exception\NotificationCode;
+ * use KaririCode\Notification\Recipient;
+ *
+ * try {
+ *     Recipient::of('');
+ * } catch (InvalidRecipientIdException $e) {
+ *     $refused = $e;
+ * }
+ *
+ * assert(isset($refused));
+ * assert($refused->errorCode === NotificationCode::InvalidRecipientId);
+ * ```
  *
  * References: ADR-001; KaririCode Specification 4.8.1 §8.4; ADR-005,
  * ADR-006.
