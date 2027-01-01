@@ -14,7 +14,8 @@ use Override;
  * so a log or a test reads it without parsing the message.
  *
  *     4200–4219  a notification and a recipient: the recipient's id, a
- *                channel name, the notification's type, its channel list
+ *                channel name, the notification's type, its channel list,
+ *                the attempt of a retry
  *     4220–4239  the notifier's channels: none, two with one name, a
  *                channel the notifier does not have
  *
@@ -46,6 +47,7 @@ enum NotificationCode: int implements ErrorCode
     case InvalidChannelName = 4201;
     case InvalidType = 4202;
     case InvalidChannelList = 4203;
+    case InvalidRetry = 4204;
     case NoChannels = 4220;
     case DuplicateChannel = 4221;
     case UnknownChannel = 4222;

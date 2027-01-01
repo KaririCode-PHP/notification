@@ -21,9 +21,9 @@ use Override;
  * notification builds the message (ToEmail) for the Address the recipient's
  * route gives. The server's acceptance is Sent, with the SentMessage as the
  * receipt; a failure is Failed, and another attempt can help when it is a
- * transient one (Runtime, DeadlineExceeded or ResourceExhausted), but not
- * when the server took the data without confirming it, which a second
- * attempt could deliver twice.
+ * transient one (Runtime, DeadlineExceeded or ResourceExhausted). When the
+ * server took the data without confirming it, the failure is unconfirmed and
+ * final: a second attempt could deliver the email twice.
  *
  * Preconditions: the name, "email" by default, follows the channel rule.
  *
@@ -111,8 +111,10 @@ final readonly class EmailChannel implements Channel
 
         try {
             return ChannelResult::sent($this->name, $this->transport->send($notification->toEmail($recipient, $to)));
+        } catch (DeliveryUncertainException $e) {
+            return ChannelResult::unconfirmed(channel: $this->name, failure: $e, retryable: false);
         } catch (MailException $e) {
-            return ChannelResult::failed(channel: $this->name, failure: $e, retryable: !$e instanceof DeliveryUncertainException && in_array(Category::of($e), self::TRANSIENT, true));
+            return ChannelResult::failed(channel: $this->name, failure: $e, retryable: in_array(Category::of($e), self::TRANSIENT, true));
         }
     }
 }

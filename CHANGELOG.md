@@ -6,6 +6,25 @@ follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `NotificationResult::retry()` says what is still to be tried: a `Retry` with the
+  channels, the strategy, the next attempt and its time, or null when nothing is left,
+  also once `Strategy::FirstSuccess` has sent. `Notifier::retry()` takes it, asks the
+  preferences again and makes the attempt. The README has a queue job that uses both.
+- A webhook follows the schedule of its dispatcher over several jobs and ends as a final
+  failure: `WebhookChannel` implements the new `CountsAttempts`, and the notifier gives
+  it the number of the attempt. Each `notify()` made attempt 1.
+- `ChannelResult::$unconfirmed` says that the message of a failure may have arrived: an
+  email that the server took without confirming it, a webhook whose answer was lost or
+  came from a gateway without one (502, 504).
+- `Strategy::AtMostOne` stops at the first channel that sent or may have sent, and skips
+  the others as `SkipReason::MayDuplicate`.
+- `new Notifier($channels, $preferences, defectsAreResults: true)` turns what the content
+  methods, the preferences or a channel of the application throw into the final failure
+  of that channel, so the results of the channels already sent are kept.
+- NT_4204 `InvalidRetryException`, for a retry whose attempt is below 1.
+
 ## [3.1.0] — 2026-12-28
 
 ### Changed

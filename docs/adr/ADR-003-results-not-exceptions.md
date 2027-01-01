@@ -36,6 +36,22 @@ outcome of a delivery.
   of the webhook package is a final failure, and nothing is sent.
 - `InMemoryChannel` keeps what it gets and reports `Sent`, for tests.
 
+## Amendment — 3.2.0 (2027-01-01): what is left to try, and what nobody confirmed
+
+- A `NotificationResult` keeps its strategy and its attempt, and `retry()` names what
+  is still to be tried: nothing once a channel ended the notification by its strategy.
+  `retryable()` stays as it was: it lists every failure that another attempt can help.
+  A `Retry` names one time for all its channels, the latest one, so none is tried
+  before it may be.
+- A `Failed` result is `unconfirmed` when the message may have arrived: an email that
+  the server took without confirming it, and a webhook whose answer was lost (a lost
+  connection, a timeout, an answer that cannot be read) or came from a gateway that
+  got none (502, 504). Any other status is an answer of the endpoint itself.
+- `WebhookChannel` implements `CountsAttempts`, and the notifier gives it the number of
+  the attempt, so a retry follows the schedule of the dispatcher to its end. Before,
+  every `notify()` made the first attempt, and a later one had to go through the
+  dispatcher, which does not ask the preferences.
+
 ## Consequences
 
 - One failing channel never hides the others.

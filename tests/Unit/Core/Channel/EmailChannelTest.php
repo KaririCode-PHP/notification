@@ -106,17 +106,27 @@ final class EmailChannelTest extends TestCase
     {
         yield 'rejected by the server' => [DeliveryRejectedException::byReply('RCPT', new SmtpReply(550, ['5.1.1 no such user']))];
         yield 'credentials refused' => [AuthenticationFailedException::rejected(new SmtpReply(535, ['5.7.8 bad credentials']))];
-        yield 'taken but not confirmed' => [DeliveryUncertainException::afterData(new RuntimeException('connection reset'))];
     }
 
     #[Test]
     #[Group('fail-closed')]
     #[DataProvider('finalFailures')]
-    public function aRefusedOrUnconfirmedEmailIsNeverRetryable(MailException $failure): void
+    public function aRefusedEmailIsNeverRetryable(MailException $failure): void
     {
         $ana = Recipient::of('u')->withRoute('email', new Address('ana@example.net'));
 
         self::assertEquals(ChannelResult::failed('email', $failure, false), new EmailChannel(new FailingTransport($failure))->send(new InvoicePaid(), $ana));
+    }
+
+    /** The server took the data and its reply was lost: nobody knows, and a second attempt could be a second copy. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function anEmailThatTheServerDidNotConfirmIsUnconfirmedAndFinal(): void
+    {
+        $failure = DeliveryUncertainException::afterData(new RuntimeException('connection reset'));
+        $ana = Recipient::of('u')->withRoute('email', new Address('ana@example.net'));
+
+        self::assertEquals(ChannelResult::unconfirmed('email', $failure, false), new EmailChannel(new FailingTransport($failure))->send(new InvoicePaid(), $ana));
     }
 
     #[Test]

@@ -10,6 +10,7 @@ use KaririCode\Notification\Core\Result\ChannelResult;
 use KaririCode\Notification\Core\Result\ChannelStatus;
 use KaririCode\Notification\Core\Result\SkipReason;
 use KaririCode\Notification\Exception\InvalidChannelNameException;
+use KaririCode\Notification\Notifier;
 use KaririCode\Notification\Recipient;
 use KaririCode\Notification\Tests\Support\BrokenContent;
 use KaririCode\Notification\Tests\Support\FixedClock;
@@ -24,11 +25,15 @@ use KaririCode\Webhook\Core\Delivery\Outcome;
 use KaririCode\Webhook\Core\Delivery\RetrySchedule;
 use KaririCode\Webhook\Core\Delivery\WebhookResponse;
 use KaririCode\Webhook\Exception\AddressRejectedException;
+use KaririCode\Webhook\Exception\ConnectFailedException;
 use KaririCode\Webhook\Exception\ConnectionLostException;
 use KaririCode\Webhook\Exception\DeliveryFailedException;
+use KaririCode\Webhook\Exception\DeliveryTimeoutException;
 use KaririCode\Webhook\Exception\EndpointGoneException;
 use KaririCode\Webhook\Exception\EndpointThrottledException;
 use KaririCode\Webhook\Exception\InvalidMessageException;
+use KaririCode\Webhook\Exception\MalformedResponseException;
+use KaririCode\Webhook\Exception\TlsFailedException;
 use KaririCode\Webhook\Secret;
 use KaririCode\Webhook\Verifier;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -170,5 +175,49 @@ final class WebhookChannelTest extends TestCase
     private static function acme(): Recipient
     {
         return Recipient::of('customer:7')->withRoute('webhook', new Endpoint(EndpointUrl::parse('https://hooks.acme.example/in'), Secret::generate()));
+    }
+
+    /** @return iterable<string, array{WebhookResponse|Throwable, bool}> an answer, and whether the endpoint may have the message */
+    public static function answersThatAreFailures(): iterable
+    {
+        yield 'the connection was lost before the answer' => [ConnectionLostException::beforeResponse(), true];
+        yield 'no answer in time' => [DeliveryTimeoutException::after(15.0), true];
+        yield 'an answer that is not HTTP' => [MalformedResponseException::statusLine(), true];
+        yield 'a gateway without an answer from behind it' => [new WebhookResponse(502), true];
+        yield 'a gateway that waited too long' => [new WebhookResponse(504), true];
+        yield 'no connection' => [ConnectFailedException::withError(111), false];
+        yield 'no TLS' => [TlsFailedException::handshake(), false];
+        yield 'a refused address' => [AddressRejectedException::notPermitted(), false];
+        yield 'the endpoint says no' => [new WebhookResponse(500), false];
+        yield 'the endpoint is busy' => [new WebhookResponse(503), false];
+        yield 'the endpoint is gone' => [new WebhookResponse(410), false];
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('answersThatAreFailures')]
+    public function aDeliveryThatNobodyCanConfirmIsUnconfirmed(WebhookResponse|Throwable $answer, bool $unconfirmed): void
+    {
+        $result = self::channel(new ScriptedSender($answer))->send(new InvoicePaid(), self::acme());
+
+        self::assertSame([ChannelStatus::Failed, $unconfirmed], [$result->status, $result->unconfirmed]);
+    }
+
+    /** A second notify() made attempt 1 again: always the first short delay, and never the end of the schedule. */
+    #[Test]
+    public function aLaterAttemptFollowsTheSchedule(): void
+    {
+        $dispatcher = new Dispatcher(new ScriptedSender(new WebhookResponse(500)), new RetrySchedule([5, 300], jitterPercent: 0), new FixedClock(new DateTimeImmutable(self::NOW)));
+        $notifier = new Notifier([new WebhookChannel($dispatcher)]);
+        $times = [];
+        $result = $notifier->notify(self::acme(), new InvoicePaid(channels: ['webhook']));
+
+        for ($retry = $result->retry(); $retry !== null; $retry = $result->retry()) {
+            $times[$retry->attempt] = $retry->at?->format('H:i:s');
+            $result = $notifier->retry(self::acme(), new InvoicePaid(channels: ['webhook']), $retry);
+        }
+
+        self::assertSame([2 => '12:00:05', 3 => '12:05:00'], $times);
+        self::assertSame([3, false], [$result->attempt, $result->channels[0]->retryable], 'the last attempt is a final failure');
     }
 }

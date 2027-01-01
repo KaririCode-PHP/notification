@@ -11,6 +11,7 @@ use KaririCode\Notification\Exception\InvalidChannelListException;
 use KaririCode\Notification\Exception\InvalidChannelNameException;
 use KaririCode\Notification\Exception\InvalidNotificationTypeException;
 use KaririCode\Notification\Exception\InvalidRecipientIdException;
+use KaririCode\Notification\Exception\InvalidRetryException;
 use KaririCode\Notification\Exception\NoChannelsException;
 use KaririCode\Notification\Exception\NotificationCode;
 use KaririCode\Notification\Exception\NotificationException;
@@ -31,6 +32,7 @@ use ReflectionProperty;
 #[CoversClass(InvalidChannelNameException::class)]
 #[CoversClass(InvalidNotificationTypeException::class)]
 #[CoversClass(InvalidChannelListException::class)]
+#[CoversClass(InvalidRetryException::class)]
 #[CoversClass(NoChannelsException::class)]
 #[CoversClass(DuplicateChannelException::class)]
 #[CoversClass(UnknownChannelException::class)]
@@ -45,6 +47,7 @@ final class NamedConstructorsTest extends TestCase
         yield 'InvalidNotificationTypeException::malformed' => [static fn(): NotificationException => InvalidNotificationTypeException::malformed(type: 'invoice paid'), NotificationCode::InvalidType, Configuration::class, '[NT_4202] The notification type "invoice paid" breaks the rule: 1 to 128 characters of dot-separated segments of letters, digits, underscores and hyphens, such as invoice.paid.', ['type' => 'invoice paid']];
         yield 'InvalidChannelListException::notAChannelName' => [static fn(): NotificationException => InvalidChannelListException::notAChannelName(channel: 'Push'), NotificationCode::InvalidChannelList, Configuration::class, '[NT_4203] The notification asks for "Push", which is not a channel name: a lowercase letter, then up to 31 lowercase letters, digits, underscores and hyphens.', ['channel' => 'Push']];
         yield 'InvalidChannelListException::channelTwice' => [static fn(): NotificationException => InvalidChannelListException::channelTwice(channel: 'Push'), NotificationCode::InvalidChannelList, Configuration::class, '[NT_4203] The notification asks for channel "Push" twice; a channel may appear once.', ['channel' => 'Push']];
+        yield 'InvalidRetryException::attemptBelowOne' => [static fn(): NotificationException => InvalidRetryException::attemptBelowOne(), NotificationCode::InvalidRetry, Configuration::class, '[NT_4204] The attempts of a retry are counted from 1.', []];
         yield 'NoChannelsException::forNotifier' => [static fn(): NotificationException => NoChannelsException::forNotifier(), NotificationCode::NoChannels, Configuration::class, '[NT_4220] A notifier needs at least one channel.', []];
         yield 'DuplicateChannelException::named' => [static fn(): NotificationException => DuplicateChannelException::named(channel: 'Push'), NotificationCode::DuplicateChannel, Configuration::class, '[NT_4221] Two channels are named "Push"; a name picks one channel.', ['channel' => 'Push']];
         yield 'UnknownChannelException::named' => [static fn(): NotificationException => UnknownChannelException::named(channel: 'Push'), NotificationCode::UnknownChannel, Configuration::class, '[NT_4222] The notification asks for channel "Push", which the notifier does not have.', ['channel' => 'Push']];
