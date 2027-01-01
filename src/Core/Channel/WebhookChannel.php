@@ -9,8 +9,12 @@ use KaririCode\Notification\Core\Result\SkipReason;
 use KaririCode\Notification\Exception\InvalidChannelNameException;
 use KaririCode\Notification\Notification;
 use KaririCode\Notification\Recipient;
+use KaririCode\Webhook\Core\Delivery\DeliveryResult;
 use KaririCode\Webhook\Core\Delivery\Dispatcher;
 use KaririCode\Webhook\Core\Delivery\Endpoint;
+use KaririCode\Webhook\Exception\ConnectionLostException;
+use KaririCode\Webhook\Exception\DeliveryTimeoutException;
+use KaririCode\Webhook\Exception\HttpProtocolException;
 use KaririCode\Webhook\Exception\WebhookException;
 use Override;
 
@@ -18,10 +22,13 @@ use Override;
  * Sends notifications to the recipient's system as Standard Webhooks
  * through a dispatcher of kariricode/webhook: the notification builds the
  * message (ToWebhook) and the recipient's route is the Endpoint, URL and
- * secrets. The first attempt is made here; Delivered is Sent, with the
- * DeliveryResult as the receipt, Retry and Throttled are retryable failures
- * with the time of the next attempt, and EndpointGone and DeadLettered are
- * final ones.
+ * secrets. send() makes the first attempt and attempt() a later one of the
+ * dispatcher's schedule. Delivered is Sent, with the DeliveryResult as the
+ * receipt, Retry and Throttled are retryable failures with the time of the
+ * next attempt, and EndpointGone and DeadLettered are final ones. A failure
+ * is unconfirmed when the endpoint may have the message: no answer came back
+ * (a timeout or a lost connection), the answer cannot be read, or a gateway
+ * answered for a server that did not (502 and 504).
  *
  * Preconditions: the name, "webhook" by default, follows the channel rule.
  *
@@ -88,8 +95,11 @@ use Override;
  *
  * @api
  */
-final readonly class WebhookChannel implements Channel
+final readonly class WebhookChannel implements CountsAttempts
 {
+    /** What a gateway answers when the server behind it gave no answer it could use (RFC 9110 §15.6.3, §15.6.5). */
+    private const array GATEWAY = [502, 504];
+
     /** @throws InvalidChannelNameException when the name breaks the channel rule */
     public function __construct(private Dispatcher $dispatcher, private string $name = 'webhook')
     {
@@ -107,6 +117,12 @@ final readonly class WebhookChannel implements Channel
     #[Override]
     public function send(Notification $notification, Recipient $recipient): ChannelResult
     {
+        return $this->attempt(notification: $notification, recipient: $recipient, attempt: 1);
+    }
+
+    #[Override]
+    public function attempt(Notification $notification, Recipient $recipient, int $attempt): ChannelResult
+    {
         if (!$notification instanceof ToWebhook) {
             return ChannelResult::skipped($this->name, SkipReason::NotSupported);
         }
@@ -123,10 +139,26 @@ final readonly class WebhookChannel implements Channel
             return ChannelResult::failed(channel: $this->name, failure: $e, retryable: false);
         }
 
-        $delivery = $this->dispatcher->deliver($message, $endpoint);
+        $delivery = $this->dispatcher->deliver(message: $message, endpoint: $endpoint, attempt: $attempt);
 
-        return $delivery->failure === null
-            ? ChannelResult::sent($this->name, $delivery)
-            : ChannelResult::failed(channel: $this->name, failure: $delivery->failure, retryable: !$delivery->outcome->isFinal(), retryAt: $delivery->retryAt);
+        if ($delivery->failure === null) {
+            return ChannelResult::sent($this->name, $delivery);
+        }
+
+        $again = !$delivery->outcome->isFinal();
+
+        return self::mayHaveArrived($delivery)
+            ? ChannelResult::unconfirmed(channel: $this->name, failure: $delivery->failure, retryable: $again, retryAt: $delivery->retryAt)
+            : ChannelResult::failed(channel: $this->name, failure: $delivery->failure, retryable: $again, retryAt: $delivery->retryAt);
+    }
+
+    private static function mayHaveArrived(DeliveryResult $delivery): bool
+    {
+        $failure = $delivery->failure;
+
+        return $failure instanceof ConnectionLostException
+            || $failure instanceof DeliveryTimeoutException
+            || $failure instanceof HttpProtocolException
+            || in_array($delivery->status, self::GATEWAY, true);
     }
 }

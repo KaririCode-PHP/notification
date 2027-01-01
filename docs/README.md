@@ -12,7 +12,7 @@ Where each decision about `kariricode/notification` 3.x is written down, and how
    │ Notifier                                                     │  ADR-002
    │   type and channel list checked first (NT_4202, 4203, 4222)  │
    │   for each channel, in order:                                │
-   │     FirstSuccess and one sent  → Skipped NotNeeded           │
+   │     the strategy has ended     → Skipped NotNeeded           │
    │     Preferences::allows()      → Skipped OptedOut            │
    │     Channel::send()            → Sent · Skipped · Failed     │  ADR-003
    └──────┬────────────────────────┬────────────────────┬─────────┘
@@ -22,7 +22,7 @@ Where each decision about `kariricode/notification` 3.x is written down, and how
    kariricode/email Transport  kariricode/webhook Dispatcher   SMS, push, …
           │                         │
           ▼                         ▼
-   NotificationResult: one ChannelResult per channel, retryable and retryAt  (ADR-003)
+   NotificationResult: one ChannelResult per channel; retry() → Notifier::retry()  (ADR-003)
    errors → NotificationException: one final class per code, [NT_42xx]  (ADR-005, ADR-006)
 ```
 
@@ -59,9 +59,9 @@ kariricode-notification/
 ├── src/
 │   ├── Notification.php, Recipient.php, Notifier.php, Strategy.php, Preferences.php, AllowAll.php
 │   ├── Core/
-│   │   ├── Channel/      Channel, EmailChannel, ToEmail, WebhookChannel, ToWebhook, InMemoryChannel
-│   │   └── Result/       NotificationResult, ChannelResult, ChannelStatus, SkipReason
-│   └── Exception/        NotificationCode, NotificationException, two interfaces and seven exceptions
+│   │   ├── Channel/      Channel, CountsAttempts, EmailChannel, ToEmail, WebhookChannel, ToWebhook, InMemoryChannel
+│   │   └── Result/       NotificationResult, ChannelResult, ChannelStatus, SkipReason, Retry
+│   └── Exception/        NotificationCode, NotificationException, two interfaces and eight exceptions
 ├── tests/
 │   ├── Unit/             the recipient, the notifier, the results, each channel, the exceptions
 │   ├── Conformance/      Specification 4.11.0 rules over src/, the exception shape, the test names, the code block registry

@@ -8,20 +8,26 @@ use KaririCode\Email\Address;
 use KaririCode\Email\Core\Transport\InMemoryTransport;
 use KaririCode\Email\Exception\DeliveryUncertainException;
 use KaririCode\Notification\AllowAll;
+use KaririCode\Notification\Core\Channel\CountsAttempts;
 use KaririCode\Notification\Core\Channel\EmailChannel;
 use KaririCode\Notification\Core\Channel\InMemoryChannel;
 use KaririCode\Notification\Core\Result\ChannelResult;
 use KaririCode\Notification\Core\Result\ChannelStatus;
 use KaririCode\Notification\Core\Result\NotificationResult;
+use KaririCode\Notification\Core\Result\Retry;
 use KaririCode\Notification\Core\Result\SkipReason;
 use KaririCode\Notification\Exception\DuplicateChannelException;
 use KaririCode\Notification\Exception\InvalidChannelListException;
 use KaririCode\Notification\Exception\InvalidChannelNameException;
 use KaririCode\Notification\Exception\InvalidNotificationTypeException;
 use KaririCode\Notification\Exception\NoChannelsException;
+use KaririCode\Notification\Exception\NotificationCode;
 use KaririCode\Notification\Exception\NotificationConfigurationException;
+use KaririCode\Notification\Exception\NotificationException;
 use KaririCode\Notification\Exception\UnknownChannelException;
+use KaririCode\Notification\Notification;
 use KaririCode\Notification\Notifier;
+use KaririCode\Notification\Preferences;
 use KaririCode\Notification\Recipient;
 use KaririCode\Notification\Strategy;
 use KaririCode\Notification\Tests\Support\FailingTransport;
@@ -97,7 +103,7 @@ final class NotifierTest extends TestCase
 
         $result = $notifier->notify($ana, new InvoicePaid(channels: ['email', 'sms']), Strategy::FirstSuccess);
 
-        self::assertEquals([ChannelResult::failed('email', $unconfirmed, false), ChannelResult::sent('sms')], $result->channels);
+        self::assertEquals([ChannelResult::unconfirmed('email', $unconfirmed, false), ChannelResult::sent('sms')], $result->channels);
     }
 
     #[Test]
@@ -272,7 +278,7 @@ final class NotifierTest extends TestCase
     public function theDefaultPreferencesAllowEverything(): void
     {
         self::assertTrue(new AllowAll()->allows(Recipient::of('u'), new PlainNotice([]), 'email'));
-        self::assertSame(['all', 'first_success'], array_map(static fn(Strategy $strategy): string => $strategy->value, Strategy::cases()));
+        self::assertSame(['all', 'first_success', 'at_most_one'], array_map(static fn(Strategy $strategy): string => $strategy->value, Strategy::cases()));
     }
 
     #[Test]
@@ -285,5 +291,170 @@ final class NotifierTest extends TestCase
 
         self::assertTrue($result->delivered());
         self::assertSame('Invoice 1042 is paid', $transport->emails[0]->subject);
+    }
+
+    /** The same email with a second copy that is worse than none: no other channel is tried. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function atMostOneStopsAtTheFirstChannelThatMayHaveSent(): void
+    {
+        $unconfirmed = DeliveryUncertainException::afterData(new RuntimeException('connection reset'));
+        $ana = Recipient::of('u')->withRoute('email', new Address('ana@example.net'));
+        $sms = new InMemoryChannel('sms');
+        $preferences = new Refusing();
+        $notifier = new Notifier([new EmailChannel(new FailingTransport($unconfirmed)), $sms], $preferences);
+
+        $result = $notifier->notify($ana, new InvoicePaid(channels: ['email', 'sms']), Strategy::AtMostOne);
+
+        self::assertEquals([ChannelResult::unconfirmed('email', $unconfirmed, false), ChannelResult::skipped('sms', SkipReason::MayDuplicate)], $result->channels);
+        self::assertSame([], $sms->sent);
+        self::assertSame(['u invoice.paid email'], $preferences->asked);
+        self::assertNull($result->retry());
+    }
+
+    #[Test]
+    public function atMostOneGoesOnAfterAChannelThatCertainlyDidNotSendAndStopsAtOneThatDid(): void
+    {
+        $notifier = new Notifier([self::failing('push', retryable: true), new InMemoryChannel('sms'), new InMemoryChannel('email')]);
+
+        $result = $notifier->notify(Recipient::of('u'), new PlainNotice(['push', 'sms', 'email']), Strategy::AtMostOne);
+
+        self::assertSame([ChannelStatus::Failed, ChannelStatus::Sent, ChannelStatus::Skipped], array_column($result->channels, 'status'));
+        self::assertSame(SkipReason::NotNeeded, $result->channels[2]->skipReason);
+    }
+
+    // ── Retries ──────────────────────────────────────────────────────────
+
+    #[Test]
+    public function aRetryTriesTheChannelsThatAreLeftWithTheStrategyAndTheNextAttempt(): void
+    {
+        $push = self::failing('push', retryable: true);
+        $sms = self::failing('sms', retryable: true);
+        $preferences = new Refusing();
+        $notifier = new Notifier([self::failing('fax', retryable: false), $push, $sms], $preferences);
+        $notice = new PlainNotice(['fax', 'push', 'sms']);
+
+        $first = $notifier->notify(Recipient::of('u'), $notice, Strategy::FirstSuccess)->retry();
+        self::assertNotNull($first);
+        $second = $notifier->retry(Recipient::of('u'), $notice, $first);
+
+        self::assertEquals(new Retry(['push', 'sms'], Strategy::FirstSuccess, 2), $first);
+        self::assertSame([1, 2], $push->attempts);
+        self::assertSame(['push', 'sms'], array_column($second->channels, 'channel'));
+        self::assertSame([Strategy::FirstSuccess, 2, 'system.notice', 'u'], [$second->strategy, $second->attempt, $second->type, $second->recipient]);
+        self::assertSame(3, $second->retry()?->attempt);
+        self::assertSame(['u system.notice fax', 'u system.notice push', 'u system.notice sms', 'u system.notice push', 'u system.notice sms'], $preferences->asked, 'and the preferences are asked again');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aRetryIsCheckedLikeANotification(): void
+    {
+        $notifier = new Notifier([new InMemoryChannel('sms')]);
+        $refusals = [
+            'the type' => static fn(): NotificationResult => $notifier->retry(Recipient::of('u'), new PlainNotice([], 'bad type'), new Retry(['sms'])),
+            'the channel' => static fn(): NotificationResult => $notifier->retry(Recipient::of('u'), new PlainNotice([]), new Retry(['fax'])),
+        ];
+
+        $thrown = [];
+
+        foreach ($refusals as $what => $retry) {
+            try {
+                $retry();
+            } catch (NotificationException $e) {
+                $thrown[$what] = $e->errorCode;
+            }
+        }
+
+        self::assertSame(['the type' => NotificationCode::InvalidType, 'the channel' => NotificationCode::UnknownChannel], $thrown);
+    }
+
+    // ── What the application's own code throws ───────────────────────────
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function preferencesThatThrowSendNothingOnThatChannel(): void
+    {
+        $down = new RuntimeException('the store of the preferences is down');
+        $sms = new InMemoryChannel('sms');
+
+        try {
+            new Notifier([$sms], self::throwing($down))->notify(Recipient::of('u'), new PlainNotice(['sms']));
+            self::fail('The preferences were taken for a yes.');
+        } catch (RuntimeException $e) {
+            self::assertSame($down, $e);
+        }
+
+        $result = new Notifier([$sms], self::throwing($down), defectsAreResults: true)->notify(Recipient::of('u'), new PlainNotice(['sms']), Strategy::AtMostOne);
+
+        self::assertEquals([ChannelResult::failed('sms', $down, false)], $result->channels);
+        self::assertSame([], $sms->sent);
+    }
+
+    /** The result of the email was lost with the exception of the SMS channel, and a job that ran again sent a second one. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function anExceptionOfAChannelIsItsFailureWhenDefectsAreResults(): void
+    {
+        $defect = new \TypeError('a defect of the provider\'s client');
+        $email = new InMemoryChannel('email');
+        $sms = self::failing('sms', retryable: true, defect: $defect);
+        $push = new InMemoryChannel('push');
+        $notice = new PlainNotice(['email', 'sms', 'push']);
+
+        $result = new Notifier([$email, $sms, $push], defectsAreResults: true)->notify(Recipient::of('u'), $notice);
+
+        self::assertEquals([ChannelResult::sent('email'), ChannelResult::unconfirmed('sms', $defect, false), ChannelResult::sent('push')], $result->channels);
+        self::assertNull($result->retry());
+
+
+        try {
+            new Notifier([$email, $sms, $push])->notify(Recipient::of('u'), $notice);
+            self::fail('The defect was hidden although nobody asked for that.');
+        } catch (\Throwable $e) {
+            self::assertSame($defect, $e);
+        }
+    }
+
+    /** @return CountsAttempts&object{attempts: list<int>} */
+    private static function failing(string $name, bool $retryable, ?\Throwable $defect = null): CountsAttempts
+    {
+        return new class ($name, $retryable, $defect) implements CountsAttempts {
+            /** @var list<int> */
+            public array $attempts = [];
+
+            public function __construct(private readonly string $name, private readonly bool $retryable, private readonly ?\Throwable $defect) {}
+
+            public function name(): string
+            {
+                return $this->name;
+            }
+
+            public function send(Notification $notification, Recipient $recipient): ChannelResult
+            {
+                return $this->attempt(notification: $notification, recipient: $recipient, attempt: 1);
+            }
+
+            public function attempt(Notification $notification, Recipient $recipient, int $attempt): ChannelResult
+            {
+                $this->attempts[] = $attempt;
+
+                return $this->defect === null
+                    ? ChannelResult::failed(channel: $this->name, failure: new RuntimeException('busy'), retryable: $this->retryable)
+                    : throw $this->defect;
+            }
+        };
+    }
+
+    private static function throwing(\Throwable $failure): Preferences
+    {
+        return new class ($failure) implements Preferences {
+            public function __construct(private readonly \Throwable $failure) {}
+
+            public function allows(Recipient $recipient, Notification $notification, string $channel): bool
+            {
+                throw $this->failure;
+            }
+        };
     }
 }

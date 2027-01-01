@@ -22,7 +22,7 @@ address or a name.
 
   | Range | Area |
   |---|---|
-  | 4200–4219 | a notification and a recipient: the recipient's id, a channel name, the type, the list of channels |
+  | 4200–4219 | a notification and a recipient: the recipient's id, a channel name, the type, the list of channels, the attempt of a retry |
   | 4220–4239 | the notifier's channels: none, two with one name, a channel it does not have |
 
 - Two exceptions, final, built only through named constructors, each
@@ -30,7 +30,7 @@ address or a name.
 
   | Exception | Family | Codes |
   |---|---|---|
-  | `InvalidNotificationException` | Validation | 4200–4203 |
+  | `InvalidNotificationException` | Validation | 4200–4204 |
   | `NotificationConfigurationException` | Configuration | 4220–4222 |
 
 - Messages name the rule, and the channel when one is at fault; they never

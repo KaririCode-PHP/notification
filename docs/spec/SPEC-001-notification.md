@@ -10,7 +10,7 @@ RFC 2119; each rule names the test class that checks it.
 ## 1. Scope
 
 The package sends one notification to one recipient over channels, with
-preferences and two strategies, and returns a result per channel. It ships
+preferences and three strategies, and returns a result per channel. It ships
 an email channel over kariricode/email, a webhook channel over
 kariricode/webhook and an in-memory channel. It does not queue, schedule,
 render templates or speak to SMS or push providers (ADR-004).
@@ -22,10 +22,11 @@ render templates or speak to SMS or push providers (ADR-004).
 | `Notification` | `@api` | what is said: a type and the channels to try |
 | `Recipient` | `@api` | who it is for: an id and a route per channel |
 | `Notifier` | `@api` | sends a notification to a recipient over its channels |
-| `Strategy` | `@api` | All, FirstSuccess |
+| `Strategy` | `@api` | All, FirstSuccess, AtMostOne |
 | `Preferences` | `@api` | whether a recipient accepts a notification on a channel |
 | `AllowAll` | `@api` | the preferences that accept everything |
 | `Core\Channel\Channel` | `@api` | one way to reach a recipient |
+| `Core\Channel\CountsAttempts` | `@api` | a channel whose next attempt depends on how many were made |
 | `Core\Channel\EmailChannel` | `@api` | the channel over a kariricode/email transport |
 | `Core\Channel\ToEmail` | `@api` | the email content of a notification |
 | `Core\Channel\WebhookChannel` | `@api` | the channel over a kariricode/webhook dispatcher |
@@ -34,11 +35,12 @@ render templates or speak to SMS or push providers (ADR-004).
 | `Core\Result\NotificationResult` | `@api` | one result per channel asked for |
 | `Core\Result\ChannelResult` | `@api` | the result of one channel |
 | `Core\Result\ChannelStatus` | `@api` | Sent, Skipped, Failed |
-| `Core\Result\SkipReason` | `@api` | NotSupported, NoRoute, OptedOut, NotNeeded |
+| `Core\Result\SkipReason` | `@api` | NotSupported, NoRoute, OptedOut, NotNeeded, MayDuplicate |
+| `Core\Result\Retry` | `@api` | what is still to be tried: channels, strategy, attempt, time |
 | `Exception\NotificationCode` | `@api` | the codes 4200–4299 |
 | `Exception\NotificationException` | `@api` | the marker every exception implements |
-| `Exception\InvalidNotificationException`, `Exception\NotificationConfigurationException` | `@api` | the interfaces of codes 4200–4203 and 4220–4222 (§6) |
-| seven exceptions in `Exception\` | `@api` | one final class per code (§6) |
+| `Exception\InvalidNotificationException`, `Exception\NotificationConfigurationException` | `@api` | the interfaces of codes 4200–4204 and 4220–4222 (§6) |
+| eight exceptions in `Exception\` | `@api` | one final class per code (§6) |
 
 Every class is final; every class but `InMemoryChannel` and the
 exceptions is readonly (SpecConformanceTest).
@@ -72,9 +74,24 @@ does not name MUST NOT be tried (NotifierTest).
 4.4. With `FirstSuccess`, every channel after the first `Sent` MUST be
 `Skipped` as `NotNeeded`, without asking the preferences (NotifierTest).
 
+With `AtMostOne` the same MUST hold, and every channel after a `Failed` one
+that is unconfirmed MUST be `Skipped` as `MayDuplicate`, without asking the
+preferences (NotifierTest).
+
 4.5. Otherwise the preferences MUST be asked before each channel, and a
 refusal MUST give `Skipped` as `OptedOut` without trying the channel
 (NotifierTest).
+
+4.6. An exception of the preferences MUST NOT be read as an answer: nothing is
+sent on that channel. What the content methods, the preferences or a channel
+throw leaves the notifier unchanged, or, with `$defectsAreResults`, MUST give a
+final `Failed` for that channel, unconfirmed when the channel threw it, and the
+later channels MUST still be tried (NotifierTest).
+
+4.7. `retry()` MUST try the channels of the `Retry` by its strategy, with the
+checks of 4.2 and the preferences of 4.5, and MUST give a channel that
+implements `CountsAttempts` the number of the attempt (NotifierTest,
+WebhookChannelTest).
 
 ## 5. Channels and results
 
@@ -84,19 +101,26 @@ route of its type under its name (EmailChannelTest, WebhookChannelTest).
 
 5.2. `EmailChannel` MUST give `Sent` with the transport's `SentMessage`;
 `Failed` for a `MailException`, retryable when the exception's family is
-Runtime, DeadlineExceeded or ResourceExhausted and it is not a
-`DeliveryUncertainException` (EmailChannelTest).
+Runtime, DeadlineExceeded or ResourceExhausted; for a
+`DeliveryUncertainException`, final and unconfirmed (EmailChannelTest).
 
 5.3. `WebhookChannel` MUST make one attempt through the dispatcher and give
 `Sent` with the `DeliveryResult` for `Delivered`; `Failed`, retryable with
 the dispatcher's `retryAt`, for `Retry` and `Throttled`; `Failed`, final,
 for `EndpointGone`, `DeadLettered` and a message that breaks a rule, which
-MUST NOT be sent (WebhookChannelTest).
+MUST NOT be sent. The failure is unconfirmed after a lost connection, a
+timeout, an answer that cannot be read, and the statuses 502 and 504
+(WebhookChannelTest).
 
 5.4. A final failure MUST NOT carry a `retryAt` (ResultsTest).
 
 5.5. `delivered()` MUST be true when one channel is `Sent`; `failures()`
 and `retryable()` MUST keep the order of the channels (ResultsTest).
+
+5.6. `NotificationResult::retry()` MUST be null when no failure is retryable or
+when a channel ended the notification by its strategy; otherwise it MUST name
+the retryable channels in order, the strategy, the next attempt, and the latest
+`retryAt` of those channels (ResultsTest).
 
 ## 6. Errors
 
@@ -114,6 +138,7 @@ callers (ADR-006; NamedConstructorsTest, ExceptionShapeTest).
 | 4201 | `InvalidChannelNameException` | `InvalidNotificationException` | Configuration |
 | 4202 | `InvalidNotificationTypeException` | `InvalidNotificationException` | Configuration |
 | 4203 | `InvalidChannelListException` | `InvalidNotificationException` | Configuration |
+| 4204 | `InvalidRetryException` | `InvalidNotificationException` | Configuration |
 | 4220 | `NoChannelsException` | `NotificationConfigurationException` | Configuration |
 | 4221 | `DuplicateChannelException` | `NotificationConfigurationException` | Configuration |
 | 4222 | `UnknownChannelException` | `NotificationConfigurationException` | Configuration |

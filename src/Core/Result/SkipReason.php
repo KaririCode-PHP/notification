@@ -11,7 +11,10 @@ namespace KaririCode\Notification\Core\Result;
  *                   does not implement the channel's interface
  *     NoRoute       the recipient has no route the channel can read
  *     OptedOut      the preferences refuse this notification on this channel
- *     NotNeeded     with Strategy::FirstSuccess, an earlier channel sent
+ *     NotNeeded     with Strategy::FirstSuccess or AtMostOne, an earlier
+ *                   channel sent
+ *     MayDuplicate  with Strategy::AtMostOne, an earlier channel may have
+ *                   sent: nobody confirmed it
  *
  * Preconditions: none.
  *
@@ -59,4 +62,5 @@ enum SkipReason: string
     case NoRoute = 'no_route';
     case OptedOut = 'opted_out';
     case NotNeeded = 'not_needed';
+    case MayDuplicate = 'may_duplicate';
 }

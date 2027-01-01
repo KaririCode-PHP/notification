@@ -211,7 +211,9 @@ name is missing or of another type.
 `Strategy::All`, the default, tries every channel. `Strategy::FirstSuccess`
 tries them in order and skips the rest as `NotNeeded` once one sends: for a
 code that needs one way to arrive, though a second copy is possible
-([Limits](#limits)). `Preferences` decide, before each
+([Limits](#limits)). `Strategy::AtMostOne` also stops at a channel that may
+have sent, and skips the rest as `MayDuplicate`: for a notice where a second
+copy is worse than none. `Preferences` decide, before each
 channel, whether the recipient accepts this notification there; a refusal
 skips the channel as `OptedOut`. Here push is refused, so SMS carries the
 code and email is not needed:
@@ -262,36 +264,61 @@ one `ChannelResult` per channel asked for, in order.
 | Status | Set | Meaning |
 |---|---|---|
 | `Sent` | `receipt`: the email's `SentMessage`, the webhook's `DeliveryResult` | the channel handed the notification on |
-| `Skipped` | `skipReason`: `NotSupported`, `NoRoute`, `OptedOut`, `NotNeeded` | the channel was not tried |
-| `Failed` | `failure`, `retryable`, and `retryAt` when the channel knows | the channel tried and did not send |
+| `Skipped` | `skipReason`: `NotSupported`, `NoRoute`, `OptedOut`, `NotNeeded`, `MayDuplicate` | the channel was not tried |
+| `Failed` | `failure`, `retryable`, `unconfirmed`, and `retryAt` when the channel knows | the channel tried and did not send, or, when `unconfirmed`, nobody knows whether it did |
 
 `delivered()` says whether a channel sent, `failures()` lists the failed
-channels and `retryable()` the ones another attempt can help. The notifier
-keeps no state: an application that sends in the background runs
-`notify()` in a job of its queue, and tries the retryable channels again.
-After `Strategy::FirstSuccess`, do that only when `delivered()` is false:
-`retryable()` also lists a channel that failed before another one sent, and
-trying it again brings the notification a second time.
+channels and `retryable()` the ones another attempt can help. `retry()` says
+what is still to be tried: a `Retry` with the channels, the strategy, the
+number of the next attempt and its time, or `null` when nothing is left,
+because no failure is retryable or because a channel has ended the
+notification by its strategy.
+
+The notifier keeps no state: an application that sends in the background runs
+it in a job of its queue, and gives the `Retry` to the next job.
+`Notifier::retry()` asks the preferences again and makes the next attempt on
+the channels that are left. The webhook channel follows the schedule of its
+dispatcher and ends with a final failure; for the other channels the job
+decides after how many attempts it stops:
 
 ```php
-// illustrative — a queue job of the application
-$result = $notifier->notify($recipient, $notification);
+// illustrative — a job in the queue of the application
+final readonly class SendNotification
+{
+    public function __construct(private Recipient $recipient, private Notification $notification, private ?Retry $retry = null) {}
 
-foreach ($result->retryable() as $failed) {
-    $queue->later(new RetryChannel($notification, $recipient, $failed->channel), $failed->retryAt ?? $clock->now()->modify('+5 minutes'));
+    public function handle(Notifier $notifier, Queue $queue, ClockInterface $clock): void
+    {
+        $result = $this->retry === null
+            ? $notifier->notify($this->recipient, $this->notification, Strategy::FirstSuccess)
+            : $notifier->retry($this->recipient, $this->notification, $this->retry);
+        $next = $result->retry();
+
+        if ($next !== null && $next->attempt <= 10) {
+            $queue->later(new self($this->recipient, $this->notification, $next), $next->at ?? $clock->now()->modify('+5 minutes'));
+        }
+    }
 }
 ```
+
+What your own code throws (the content methods, `Preferences` or a channel of
+yours) leaves `notify()`, and the results of the channels already sent are lost:
+a job that runs again sends those a second time. With
+`new Notifier($channels, $preferences, defectsAreResults: true)` the exception is
+the final failure of its channel, and the later channels are still tried. Look at
+`failures()` then, because nothing else reports the defect.
 
 ## Channels
 
 | Channel | Reads | Sent when | Retryable failures |
 |---|---|---|---|
-| `EmailChannel` | `ToEmail`, an `Address` route | the mail server takes the message | transient ones (Runtime, DeadlineExceeded, ResourceExhausted), never a message the server took without confirming |
-| `WebhookChannel` | `ToWebhook`, an `Endpoint` route | the endpoint answers 2xx | `Retry` and `Throttled` outcomes, with the dispatcher's `retryAt` |
+| `EmailChannel` | `ToEmail`, an `Address` route | the mail server takes the message | transient ones (Runtime, DeadlineExceeded, ResourceExhausted), never a message the server took without confirming, which is `unconfirmed` |
+| `WebhookChannel` | `ToWebhook`, an `Endpoint` route | the endpoint answers 2xx | `Retry` and `Throttled` outcomes, with the dispatcher's `retryAt`; `unconfirmed` when no answer came back or none could be read, and after 502 and 504 |
 | `InMemoryChannel` | nothing | always, keeping what it gets | none: for tests |
 
 A channel of the application, such as SMS or push through a provider,
-implements `Channel`: a name, and `send()` returning a result. The names
+implements `Channel`: a name, and `send()` returning a result, or
+`CountsAttempts` when its next attempt depends on how many were made. The names
 are the defaults; `new EmailChannel($transport, 'billing')` reads the route
 under `billing`, so a recipient can have two addresses for two purposes.
 
@@ -315,16 +342,15 @@ $notifier = new Notifier([
 
 - "Sent" means that the mail server or the endpoint took the notification, not that a
   person read it, or that the email reached the inbox.
-- `Strategy::FirstSuccess` goes on after any failure, also when a mail server took the
-  message without confirming it, or when the answer of a webhook endpoint was lost: in
-  these cases the recipient can get the notification twice.
+- `Strategy::FirstSuccess` goes on after any failure, also after one that is
+  `unconfirmed`: the recipient can get the notification twice. `Strategy::AtMostOne`
+  stops there, and the recipient can get it not at all.
 - A second `notify()` tries every channel again, also those that sent, and a webhook
-  starts again at its first attempt. To retry one channel, send a notification whose
-  `channels()` names only that one.
-- Only failures of `kariricode/email` and `kariricode/webhook` become results. An
-  exception from your own code (the content methods, `Preferences` or a channel of
-  yours) leaves `notify()`: the later channels are not tried, and the results of the
-  earlier ones are lost ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)).
+  starts again at its first attempt. `retry()` tries only what is left.
+- Without `defectsAreResults`, an exception from your own code (the content methods,
+  `Preferences` or a channel of yours) leaves `notify()`: the later channels are not
+  tried, and the results of the earlier ones are lost
+  ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)).
 - Two channels ship: email and webhooks. SMS, push, chat and in-app
   channels are the application's, through `Channel`
   ([ADR-004](docs/adr/ADR-004-scope-and-the-compatibility-promise.md)).
@@ -338,12 +364,9 @@ $notifier = new Notifier([
   own data ([ADR-002](docs/adr/ADR-002-the-notifier.md)).
 - One recipient per call: a broadcast is a loop of the application
   ([ADR-002](docs/adr/ADR-002-the-notifier.md)).
-- `WebhookChannel` makes the first attempt; later attempts go through the
-  webhook dispatcher, with the message's id kept, so the receiver can drop
-  a copy ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)). An endpoint can
-  have a webhook whose answer was lost, and that failure is retryable: give
-  `toWebhook()` an id that stays the same. The dispatcher does not ask
-  `Preferences` again.
+- A webhook whose answer was lost is retryable, and the endpoint can have it already:
+  give `toWebhook()` an id that stays the same, so the receiver can drop the copy
+  ([ADR-003](docs/adr/ADR-003-results-not-exceptions.md)).
 - A result is for your code, not for a log. It holds the recipient's id; the receipt of
   an email holds the addresses, and a refused email keeps the server's answer, which
   often repeats the address. For a log, take the type, the channel, the status, the skip
@@ -355,9 +378,9 @@ $notifier = new Notifier([
 | Path | Files | Role |
 |---|---|---|
 | `src` | 6 | `Notification`, `Recipient`, `Notifier`, `Strategy`, `Preferences`, `AllowAll` |
-| `src/Core/Channel` | 6 | `Channel`, `EmailChannel` with `ToEmail`, `WebhookChannel` with `ToWebhook`, `InMemoryChannel` |
-| `src/Core/Result` | 4 | `NotificationResult`, `ChannelResult`, `ChannelStatus`, `SkipReason` |
-| `src/Exception` | 11 | `NotificationCode`, `NotificationException`, two interfaces and seven exceptions |
+| `src/Core/Channel` | 7 | `Channel`, `CountsAttempts`, `EmailChannel` with `ToEmail`, `WebhookChannel` with `ToWebhook`, `InMemoryChannel` |
+| `src/Core/Result` | 5 | `NotificationResult`, `ChannelResult`, `ChannelStatus`, `SkipReason`, `Retry` |
+| `src/Exception` | 12 | `NotificationCode`, `NotificationException`, two interfaces and eight exceptions |
 | `tests` | 20 | Unit (the channels against an in-memory transport and a scripted webhook sender), Conformance |
 
 Details: [docs/README.md](docs/README.md).
@@ -393,7 +416,7 @@ type is also typed data (`$e->channel`, `$e->type`). Every exception
 implements `NotificationException` and extends the kariricode/exception
 base of its family
 ([ADR-005](docs/adr/ADR-005-exceptions-and-the-nt-code-block.md)); the
-interfaces `InvalidNotificationException` (4200–4203) and
+interfaces `InvalidNotificationException` (4200–4204) and
 `NotificationConfigurationException` (4220–4222) take the failures of
 their codes. A failed delivery is not an exception: its channel's
 exception is in the result.
@@ -404,6 +427,7 @@ exception is in the result.
 | NT-4201 | `InvalidChannelName` | `InvalidChannelNameException` (`InvalidNotificationException`) | Configuration | `malformed()` | a channel name outside the rule |
 | NT-4202 | `InvalidType` | `InvalidNotificationTypeException` (`InvalidNotificationException`) | Configuration | `malformed()` | a type that is not dot-separated segments, up to 128 characters |
 | NT-4203 | `InvalidChannelList` | `InvalidChannelListException` (`InvalidNotificationException`) | Configuration | `notAChannelName()`, `channelTwice()` | a list with a name outside the rule, or a name twice |
+| NT-4204 | `InvalidRetry` | `InvalidRetryException` (`InvalidNotificationException`) | Configuration | `attemptBelowOne()` | a retry whose attempt is below 1 |
 | NT-4220 | `NoChannels` | `NoChannelsException` (`NotificationConfigurationException`) | Configuration | `forNotifier()` | a notifier without a channel |
 | NT-4221 | `DuplicateChannel` | `DuplicateChannelException` (`NotificationConfigurationException`) | Configuration | `named()` | two channels with one name |
 | NT-4222 | `UnknownChannel` | `UnknownChannelException` (`NotificationConfigurationException`) | Configuration | `named()` | a channel the notifier does not have |
@@ -479,7 +503,7 @@ The ASVS 5.0 requirements the package touches, with the tests behind them:
 
 ## Compatibility
 
-The 27 public types are all tagged `@api` and covered: within 3.x, a
+The 30 public types are all tagged `@api` and covered: within 3.x, a
 release does not remove or rename a type, a public method, a public
 property, a constant or an enum case, and does not change a signature in a
 way that breaks a caller (KaririCode Specification 4.11.0 §32.3). The promise

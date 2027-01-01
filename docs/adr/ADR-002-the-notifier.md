@@ -33,6 +33,21 @@ them, and each ties the package to a runtime.
 - `notify()` sends now, in the caller's process, and keeps no state; it
   returns one result per channel (ADR-003).
 
+## Amendment — 3.2.0 (2027-01-01): a third strategy, retries, and defects as results
+
+- `Strategy::AtMostOne` stops at the first channel that sent or may have sent. The
+  rest is skipped as `MayDuplicate`, a reason of its own, because nobody can say that
+  they are not needed. It is for a notice where a second copy is worse than none.
+- `Notifier::retry()` takes the `Retry` of a result and tries what is left of it with
+  the same strategy. A job of a queue can repeat it until `retry()` of the result is
+  null. The preferences are asked again each time: the recipient may have opted out.
+- What the application's own code throws still leaves the notifier by default: it is a
+  defect, and a result would hide it from who does not look. With
+  `$defectsAreResults` it is the final failure of its channel, so the results of the
+  channels already sent are kept and the later ones are tried. An option of the
+  notifier covers the preferences too, which a channel that wraps another one could
+  not. When a channel threw, the failure is unconfirmed: nobody knows how far it came.
+
 ## Consequences
 
 - A queue job of the application wraps `notify()` to send in the

@@ -5,18 +5,19 @@ declare(strict_types=1);
 namespace KaririCode\Notification\Exception;
 
 // ── Exception: InvalidNotificationException ──────────────────────────
-// A notification or a recipient that breaks a rule (codes 4200–4203).
+// A notification, a recipient or a retry that breaks a rule (codes 4200–4204).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * A notification or a recipient that breaks a rule: the recipient's id, a
- * channel name, the notification's type or the list of channels it asks
- * for has the wrong form. Thrown before any channel is tried, so nothing
+ * A notification, a recipient or a retry that breaks a rule: the
+ * recipient's id, a channel name, the notification's type, the list of
+ * channels it asks for or the attempt of a retry has the wrong form. Thrown before any channel is tried, so nothing
  * was sent and a corrected value succeeds.
  *
  * Implemented by the final failures InvalidChannelListException (NT_4203),
  * InvalidChannelNameException (NT_4201), InvalidNotificationTypeException
- * (NT_4202), InvalidRecipientIdException (NT_4200). Since 3.0.0 it is an
+ * (NT_4202), InvalidRecipientIdException (NT_4200), InvalidRetryException
+ * (NT_4204). Since 3.0.0 it is an
  * interface: each failure is its own final class (ADR-006), and a catch of
  * this name keeps working.
  *

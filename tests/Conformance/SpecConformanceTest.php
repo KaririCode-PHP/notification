@@ -58,7 +58,7 @@ final class SpecConformanceTest extends TestCase
         }
 
         self::assertSame([], $found);
-        self::assertCount(27, self::types(), 'src/ holds the 27 types of SPEC-001 §2');
+        self::assertCount(30, self::types(), 'src/ holds the 30 types of SPEC-001 §2');
     }
 
     #[Test]
@@ -262,7 +262,7 @@ final class SpecConformanceTest extends TestCase
         sort($exceptions);
 
         self::assertSame(
-            ['DuplicateChannelException', 'InvalidChannelListException', 'InvalidChannelNameException', 'InvalidNotificationTypeException', 'InvalidRecipientIdException', 'NoChannelsException', 'UnknownChannelException'],
+            ['DuplicateChannelException', 'InvalidChannelListException', 'InvalidChannelNameException', 'InvalidNotificationTypeException', 'InvalidRecipientIdException', 'InvalidRetryException', 'NoChannelsException', 'UnknownChannelException'],
             $exceptions,
             'one final class per failure (§8.4, ADR-006)',
         );

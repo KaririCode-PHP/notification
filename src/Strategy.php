@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Notification;
 
+use KaririCode\Notification\Core\Result\ChannelResult;
+use KaririCode\Notification\Core\Result\ChannelStatus;
+
 /**
  * How many of the channels a notification asks for are used:
  *
@@ -13,6 +16,9 @@ namespace KaririCode\Notification;
  *                   sends, as for a code that needs one way to arrive; a
  *                   server that took the message without confirming it
  *                   counts as a failure, so a copy can go by the next
+ *     AtMostOne     the channels in order, stopping at the first that
+ *                   sends or may have sent, as for a notice where a second
+ *                   copy is worse than none
  *
  * Preconditions: none.
  *
@@ -58,4 +64,15 @@ enum Strategy: string
 {
     case All = 'all';
     case FirstSuccess = 'first_success';
+    case AtMostOne = 'at_most_one';
+
+    /** Whether a channel with this result is the last one to be tried. */
+    public function endsWith(ChannelResult $result): bool
+    {
+        return match ($this) {
+            self::All => false,
+            self::FirstSuccess => $result->status === ChannelStatus::Sent,
+            self::AtMostOne => $result->status === ChannelStatus::Sent || $result->unconfirmed,
+        };
+    }
 }
